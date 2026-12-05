@@ -9,15 +9,6 @@
 
 ## Règles Firestore
 
-Dans Firebase Console → Firestore → Règles :
+Voir [SECURITE.md](SECURITE.md) : constat, étapes à suivre dans la console Firebase, et règles prêtes à publier dans le dossier [`firebase/`](firebase/) (avec leurs tests).
 
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if request.auth != null;
-    }
-  }
-}
-```
+⚠️ La règle « connecté = tout permis » (`request.auth != null`) ne suffit pas : n'importe qui peut se créer un compte sur le projet.

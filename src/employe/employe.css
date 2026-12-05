@@ -1,0 +1,815 @@
+/* Interface employé — thème clair, gros boutons, lisible en plein jour. */
+.ej {
+  --bleu: #1a3ebd;
+  --bleu2: #2f5bea;
+  --bleu-pale: #e8eeff;
+  --fond: #f2f5fb;
+  --carte: #ffffff;
+  --texte: #0e1733;
+  --doux: #56627f;
+  --bord: #dde4f2;
+  --vert: #0e8f47;
+  --vert-pale: #e3f6eb;
+  --orange: #b85f00;
+  --orange-pale: #fff1d9;
+  --rouge: #c62828;
+  --rouge-pale: #fde8e8;
+  --violet: #6b3fd6;
+  --violet-pale: #efe9ff;
+  --wa: #1faf54;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--texte);
+  background: var(--fond);
+  min-height: 100vh;
+  max-width: 480px;
+  margin: 0 auto;
+  padding-bottom: 92px;
+  -webkit-tap-highlight-color: transparent;
+}
+.ej *,
+.ej *::before,
+.ej *::after {
+  box-sizing: border-box;
+}
+.ej button {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+}
+.ej h1,
+.ej h2,
+.ej h3,
+.ej p {
+  margin: 0;
+}
+.ej-page {
+  padding: 16px 16px 24px;
+}
+.ej-demo {
+  background: #ff8a00;
+  color: #231400;
+  text-align: center;
+  font-weight: 800;
+  font-size: 13px;
+  padding: 6px 8px;
+}
+
+/* ── En-tête ── */
+.ej-entete {
+  background: var(--bleu);
+  color: #fff;
+  padding: 16px 16px 18px;
+}
+.ej-entete-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ej-entete h1 {
+  font-size: 24px;
+  font-weight: 800;
+}
+.ej-entete .sous {
+  opacity: 0.85;
+  font-size: 15px;
+  margin-top: 2px;
+}
+.ej-entete-btn {
+  background: rgba(255, 255, 255, 0.16);
+  border: none;
+  color: #fff !important;
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-weight: 700;
+  font-size: 15px;
+}
+.ej-titre {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 16px 4px;
+}
+.ej-titre h1 {
+  font-size: 24px;
+  font-weight: 800;
+}
+.ej-titre .retour {
+  border: none;
+  background: var(--carte);
+  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+  box-shadow: 0 1px 0 var(--bord);
+}
+
+/* ── Barre du bas ── */
+.ej-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  background: var(--carte);
+  border-top: 1px solid var(--bord);
+  display: flex;
+  z-index: 40;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.ej-nav button {
+  flex: 1;
+  border: none;
+  background: none;
+  padding: 8px 2px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--doux) !important;
+  border-top: 3px solid transparent;
+  position: relative;
+}
+.ej-nav button .ico {
+  font-size: 24px;
+  line-height: 1.1;
+}
+.ej-nav button.on {
+  color: var(--bleu) !important;
+  border-top-color: var(--bleu);
+  background: var(--bleu-pale);
+}
+.ej-nav .pastille {
+  position: absolute;
+  top: 4px;
+  right: calc(50% - 22px);
+  background: var(--rouge);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 11px;
+  min-width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0 4px;
+}
+
+/* ── Boutons ── */
+.ej-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 54px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  font-weight: 700;
+  font-size: 17px;
+  padding: 12px 16px;
+  text-align: center;
+}
+.ej-btn.primaire {
+  background: var(--bleu);
+  color: #fff !important;
+}
+.ej-btn.secondaire {
+  background: var(--carte);
+  border-color: var(--bleu2);
+  color: var(--bleu) !important;
+}
+.ej-btn.vert {
+  background: var(--vert);
+  color: #fff !important;
+}
+.ej-btn.wa {
+  background: var(--wa);
+  color: #fff !important;
+}
+.ej-btn.danger {
+  background: var(--carte);
+  border-color: var(--rouge);
+  color: var(--rouge) !important;
+}
+.ej-btn.discret {
+  background: transparent;
+  color: var(--doux) !important;
+  min-height: 44px;
+  font-size: 15px;
+}
+.ej-btn.petit {
+  min-height: 44px;
+  font-size: 15px;
+  padding: 8px 12px;
+  border-radius: 12px;
+}
+.ej-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ej-btn:not(:disabled):active {
+  transform: scale(0.98);
+}
+.ej-gros-btn {
+  min-height: 96px;
+  font-size: 19px;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 18px;
+}
+.ej-gros-btn .ico {
+  font-size: 30px;
+}
+.ej-rangee {
+  display: flex;
+  gap: 10px;
+}
+.ej-rangee > * {
+  flex: 1;
+}
+.ej-pile > * + * {
+  margin-top: 10px;
+}
+
+/* ── Cartes ── */
+.ej-carte {
+  background: var(--carte);
+  border: 1px solid var(--bord);
+  border-radius: 16px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.ej-carte.cliquable {
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  display: block;
+}
+.ej-carte.cliquable:active {
+  transform: scale(0.99);
+}
+.ej-carte.alerte {
+  border-color: var(--rouge);
+  background: var(--rouge-pale);
+}
+.ej-carte.attention {
+  border-color: #f0b14a;
+  background: var(--orange-pale);
+}
+.ej-carte.ok {
+  border-color: #8fd3aa;
+  background: var(--vert-pale);
+}
+.ej-section {
+  margin: 20px 0 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ej-section h2 {
+  font-size: 18px;
+  font-weight: 800;
+}
+.ej-doux {
+  color: var(--doux);
+}
+.ej-petit {
+  font-size: 14px;
+}
+.ej-gras {
+  font-weight: 800;
+}
+.ej-rouge {
+  color: var(--rouge);
+}
+.ej-vert {
+  color: var(--vert);
+}
+.ej-orange {
+  color: var(--orange);
+}
+.ej-gros {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+.ej-ticket-num {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+.ej-ligne {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--bord);
+}
+.ej-ligne:last-child {
+  border-bottom: none;
+}
+.ej-ligne .d {
+  font-weight: 700;
+  text-align: right;
+}
+.ej-ligne.total {
+  font-size: 19px;
+  font-weight: 800;
+}
+
+/* ── Formulaires ── */
+.ej-champ {
+  margin-bottom: 14px;
+}
+.ej-champ label {
+  display: block;
+  font-weight: 700;
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+.ej-champ .aide {
+  font-size: 13px;
+  color: var(--doux);
+  margin-top: 4px;
+}
+.ej input,
+.ej textarea,
+.ej select {
+  width: 100%;
+  min-height: 52px;
+  border: 2px solid var(--bord);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 17px;
+  background: var(--carte);
+  color: var(--texte);
+  font-family: inherit;
+}
+.ej textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+.ej input:focus,
+.ej textarea:focus,
+.ej select:focus {
+  border-color: var(--bleu2);
+  outline: none;
+}
+.ej-recherche {
+  position: relative;
+}
+.ej-recherche input {
+  padding-left: 44px;
+}
+.ej-recherche::before {
+  content: "🔍";
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 18px;
+}
+
+/* ── Puces ── */
+.ej-puces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ej-puce {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--bord);
+  background: var(--carte);
+  font-weight: 700;
+  font-size: 15px;
+}
+.ej-puce.on {
+  background: var(--bleu);
+  border-color: var(--bleu);
+  color: #fff !important;
+}
+.ej-puce.alerte.on {
+  background: var(--rouge);
+  border-color: var(--rouge);
+}
+
+/* ── Badges ── */
+.ej-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ej-badge.recu {
+  background: #eceff5;
+  color: #3d4866;
+}
+.ej-badge.lavage {
+  background: #e0f0ff;
+  color: #0a5aa8;
+}
+.ej-badge.sechage {
+  background: var(--violet-pale);
+  color: var(--violet);
+}
+.ej-badge.repassage {
+  background: var(--orange-pale);
+  color: var(--orange);
+}
+.ej-badge.pret {
+  background: var(--vert-pale);
+  color: var(--vert);
+}
+.ej-badge.remis {
+  background: #eceff5;
+  color: var(--doux);
+}
+.ej-badge.paye {
+  background: var(--vert-pale);
+  color: var(--vert);
+}
+.ej-badge.reste {
+  background: var(--orange-pale);
+  color: var(--orange);
+}
+.ej-badge.retard {
+  background: var(--rouge-pale);
+  color: var(--rouge);
+}
+.ej-remarque {
+  display: inline-block;
+  background: var(--rouge-pale);
+  color: var(--rouge);
+  border-radius: 8px;
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  margin: 4px 4px 0 0;
+}
+
+/* ── Progression (dépôt) ── */
+.ej-progression {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0 6px;
+}
+.ej-progression span {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bord);
+}
+.ej-progression span.fait {
+  background: var(--bleu);
+}
+
+/* ── Tuiles (services) ── */
+.ej-tuiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ej-tuile {
+  background: var(--carte);
+  border: 2px solid var(--bord);
+  border-radius: 14px;
+  padding: 12px;
+  text-align: left;
+  min-height: 84px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.ej-tuile b {
+  font-size: 15px;
+  line-height: 1.25;
+}
+.ej-tuile span {
+  color: var(--bleu);
+  font-weight: 800;
+  margin-top: 6px;
+}
+.ej-tuile:active {
+  border-color: var(--bleu2);
+}
+
+/* ── Compteur −/+ ── */
+.ej-compteur {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ej-compteur button {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  border: 2px solid var(--bord);
+  background: var(--carte);
+  font-size: 28px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.ej-compteur input {
+  text-align: center;
+  font-size: 26px;
+  font-weight: 800;
+}
+
+/* ── Cases à cocher (liste de contrôle) ── */
+.ej-coche {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border: 2px solid var(--bord);
+  border-radius: 14px;
+  background: var(--carte);
+  margin-bottom: 10px;
+  width: 100%;
+  text-align: left;
+  font-size: 16px;
+}
+.ej-coche .case {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 2px solid #b8c3dc;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  color: #fff;
+  background: #fff;
+}
+.ej-coche.on {
+  border-color: var(--vert);
+  background: var(--vert-pale);
+}
+.ej-coche.on .case {
+  background: var(--vert);
+  border-color: var(--vert);
+}
+
+/* ── Onglets (atelier) ── */
+.ej-onglets {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 16px 12px;
+  margin: 0 -16px;
+  scrollbar-width: none;
+}
+.ej-onglets::-webkit-scrollbar {
+  display: none;
+}
+.ej-onglet {
+  flex-shrink: 0;
+  min-height: 46px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--bord);
+  background: var(--carte);
+  font-weight: 800;
+  font-size: 15px;
+}
+.ej-onglet .nb {
+  margin-left: 6px;
+  background: var(--bleu-pale);
+  color: var(--bleu);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 13px;
+}
+.ej-onglet.on {
+  background: var(--bleu);
+  color: #fff !important;
+  border-color: var(--bleu);
+}
+.ej-onglet.on .nb {
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+
+/* ── Feuille (fenêtre du bas) ── */
+.ej-voile {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 20, 50, 0.5);
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.ej-feuille {
+  background: var(--fond);
+  width: 100%;
+  max-width: 480px;
+  max-height: 94vh;
+  overflow-y: auto;
+  border-radius: 22px 22px 0 0;
+  padding: 0 16px 28px;
+  animation: ej-monte 0.18s ease-out;
+}
+.ej-feuille-tete {
+  position: sticky;
+  top: 0;
+  background: var(--fond);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0 10px;
+  z-index: 2;
+}
+.ej-feuille-tete h2 {
+  font-size: 20px;
+  font-weight: 800;
+}
+.ej-fermer {
+  border: none;
+  background: var(--carte);
+  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+@keyframes ej-monte {
+  from {
+    transform: translateY(40px);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* ── Message flash ── */
+.ej-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 104px;
+  transform: translateX(-50%);
+  background: #0e1733;
+  color: #fff;
+  padding: 12px 18px;
+  border-radius: 14px;
+  font-weight: 700;
+  z-index: 70;
+  width: max-content;
+  max-width: 92%;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+/* ── Tâches de l'accueil ── */
+.ej-tache {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.ej-tache .ico {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  flex-shrink: 0;
+  background: var(--bleu-pale);
+}
+.ej-tache .ico.retard {
+  background: var(--rouge-pale);
+}
+.ej-tache .ico.livraison {
+  background: var(--violet-pale);
+}
+.ej-tache .ico.relance {
+  background: var(--orange-pale);
+}
+.ej-tache .corps {
+  flex: 1;
+  min-width: 0;
+}
+.ej-tache .corps p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ej-chiffres {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.ej-chiffre {
+  background: var(--carte);
+  border: 1px solid var(--bord);
+  border-radius: 14px;
+  padding: 10px;
+  text-align: center;
+}
+.ej-chiffre b {
+  display: block;
+  font-size: 26px;
+  font-weight: 800;
+}
+.ej-chiffre span {
+  font-size: 13px;
+  color: var(--doux);
+  font-weight: 700;
+}
+
+/* ── Ticket créé ── */
+.ej-ticket {
+  background: var(--carte);
+  border: 2px dashed var(--bleu2);
+  border-radius: 18px;
+  padding: 18px;
+  text-align: center;
+  margin-bottom: 14px;
+}
+.ej-ticket .num {
+  font-size: 40px;
+  font-weight: 900;
+  color: var(--bleu);
+  letter-spacing: 1px;
+}
+
+/* ── Guide ── */
+.ej-guide details {
+  background: var(--carte);
+  border: 1px solid var(--bord);
+  border-radius: 14px;
+  margin-bottom: 10px;
+  padding: 0 14px;
+}
+.ej-guide summary {
+  font-weight: 800;
+  font-size: 17px;
+  padding: 16px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.ej-guide summary::-webkit-details-marker {
+  display: none;
+}
+.ej-guide summary::after {
+  content: "＋";
+  float: right;
+  color: var(--bleu);
+}
+.ej-guide details[open] summary::after {
+  content: "－";
+}
+.ej-guide ol,
+.ej-guide ul {
+  margin: 0 0 14px;
+  padding-left: 22px;
+}
+.ej-guide li {
+  margin-bottom: 8px;
+}
+
+.ej-vide {
+  text-align: center;
+  color: var(--doux);
+  padding: 32px 16px;
+}
+.ej-vide .ico {
+  font-size: 40px;
+  display: block;
+  margin-bottom: 8px;
+}
+.ej-hist {
+  border-left: 3px solid var(--bord);
+  margin-left: 8px;
+  padding-left: 14px;
+}
+.ej-hist div {
+  position: relative;
+  padding: 4px 0 10px;
+}
+.ej-hist div::before {
+  content: "";
+  position: absolute;
+  left: -21px;
+  top: 9px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--bleu2);
+}

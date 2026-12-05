@@ -1,0 +1,13 @@
+{
+  "name": "joker-regles-firestore",
+  "private": true,
+  "description": "Règles Firestore de JOKER Laverie et leurs tests (émulateur local uniquement)",
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-joker \"node --test regles.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.0.0"
+  }
+}

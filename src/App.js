@@ -1,25 +1,13 @@
 /* eslint-disable */
 import { useState, useEffect, useRef } from "react";
-import { signInWithEmailAndPassword, signOut, onAuthStateChanged, browserSessionPersistence, setPersistence } from "firebase/auth";
-import { auth } from "./firebase";
-import { useFireCollection, useFireDoc } from "./hooks";
+import { surChangementAuth, connexion, deconnexion } from "./data/auth";
+import { useFireCollection, useFireDoc, useRole } from "./hooks";
+import { DEMO } from "./data/mode";
+import { prochainNumeroTicket } from "./metier/tickets";
+import EspaceEmploye from "./employe/EspaceEmploye";
 
-// ── Mode hors-ligne Firebase ──────────────────────────────
-// Active le cache IndexedDB pour que l'app fonctionne sans internet
-import { getFirestore, enableIndexedDbPersistence, doc as fsDoc, runTransaction } from "firebase/firestore";
-(async()=>{
-  try{
-    await enableIndexedDbPersistence(getFirestore());
-  }catch(e){
-    if(e.code==="failed-precondition"){
-      // Plusieurs onglets ouverts — mode offline désactivé sur cet onglet
-      console.warn("Firestore offline: plusieurs onglets ouverts");
-    } else if(e.code==="unimplemented"){
-      // Navigateur ne supporte pas IndexedDB
-      console.warn("Firestore offline non supporté par ce navigateur");
-    }
-  }
-})();
+// Le mode hors-ligne (cache IndexedDB) est réglé dans src/firebase.js
+// (persistentLocalCache) : l'app continue de marcher sans internet.
 
 // ─── CONFIG ──────────────────────────────────────────────
 const JOKER_FLOOZ_DEFAULT  = "+22879621085";
@@ -99,31 +87,9 @@ function genId(commandes=[]){
 }
 // Numéro de ticket unique : compteur central Firestore (transaction) → jamais deux fois le même numéro,
 // même si deux téléphones créent une commande en même temps.
-async function nextTicketId(commandes=[]){
-  const nums=(commandes||[]).map(c=>parseInt((c.id||"").replace("JK-",""),10)).filter(n=>!isNaN(n));
-  const localMax=nums.length>0?Math.max(...nums):0;
-  const pad=n=>"JK-"+String(n).padStart(3,"0");
-  try{
-    const db=getFirestore();
-    const ref=fsDoc(db,"config","compteurTickets");
-    const n=await Promise.race([
-      runTransaction(db,async tx=>{
-        const snap=await tx.get(ref);
-        const cur=snap.exists()?(snap.data().n||0):0;
-        const next=Math.max(cur,localMax)+1;
-        tx.set(ref,{n:next});
-        return next;
-      }),
-      new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),4000))
-    ]);
-    return pad(n);
-  }catch(e){
-    // Hors-ligne : numéro local + lettre aléatoire pour éviter toute collision entre appareils
-    let id; let tries=0;
-    do{ id=pad(localMax+1)+String.fromCharCode(65+Math.floor(Math.random()*26)); tries++; }
-    while((commandes||[]).some(c=>c.id===id)&&tries<30);
-    return id;
-  }
+// (Règle déplacée dans src/metier/tickets.js, partagée avec l'interface employé.)
+function nextTicketId(commandes=[]){
+  return prochainNumeroTicket(commandes);
 }
 (function(){
   if(typeof document==="undefined"||document.getElementById("joker-shine")) return;
@@ -4403,19 +4369,19 @@ function JournalActions({ journal, employes }) {
 
 // ─── ÉCRAN CONNEXION ──────────────────────────────────────
 
-function LoginScreen({ onBack }) {
+function LoginScreen({ onBack, titre="Connexion gérant", aide, resterParDefaut=false }) {
   const [email,   setEmail]   = useState("");
   const [pw,      setPw]      = useState("");
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState("");
   const [vis,     setVis]     = useState(false);
+  const [rester,  setRester]  = useState(resterParDefaut);
 
   async function login() {
     if(!email||!pw) return;
     setLoading(true); setError("");
     try {
-      await setPersistence(auth, browserSessionPersistence);
-      await signInWithEmailAndPassword(auth, email.trim(), pw);
+      await connexion(email.trim(), pw, rester);
     } catch(err) {
       const m = {
         "auth/invalid-credential":    "Email ou mot de passe incorrect.",
@@ -4441,7 +4407,9 @@ function LoginScreen({ onBack }) {
 
         {onBack&&<button onClick={onBack} style={{background:"none",border:"none",color:BLU2,cursor:"pointer",fontSize:14,marginBottom:16,display:"flex",alignItems:"center",gap:6}}>← Retour</button>}
         <div style={{background:CARD,borderRadius:24,padding:24,border:`1px solid ${BDR}`}}>
-          <p style={{fontWeight:700,fontSize:16,marginBottom:20,textAlign:"center"}}>Connexion gérant</p>
+          <p style={{fontWeight:700,fontSize:16,marginBottom:aide?8:20,textAlign:"center"}}>{titre}</p>
+          {aide&&<p style={{color:"#8892B0",fontSize:13,lineHeight:1.5,marginBottom:20,textAlign:"center"}}>{aide}</p>}
+          {DEMO&&<p style={{color:"#FFB800",fontSize:12,lineHeight:1.5,marginBottom:16,textAlign:"center"}}>Démo : <b>comptoir@demo</b> (téléphone de la boutique) ou <b>gerant@demo</b>, mot de passe <b>demo</b>.</p>}
 
           <div style={{marginBottom:14}}>
             <label style={{fontSize:11,color:"#8892B0",letterSpacing:1,textTransform:"uppercase",display:"block",marginBottom:6}}>Email</label>
@@ -4460,6 +4428,11 @@ function LoginScreen({ onBack }) {
             </div>
           </div>
 
+          <label style={{display:"flex",alignItems:"flex-start",gap:10,marginBottom:18,cursor:"pointer",color:"#C8D0E7",fontSize:13,lineHeight:1.4}}>
+            <input type="checkbox" checked={rester} onChange={e=>setRester(e.target.checked)} style={{width:20,height:20,marginTop:1,flexShrink:0}} />
+            <span>Rester connecté sur ce téléphone<br/><span style={{color:"#8892B0",fontSize:11}}>À cocher pour le téléphone de la boutique. Pas sur un téléphone partagé.</span></span>
+          </label>
+
           {error&&<div style={{background:"#3B0D0D",borderRadius:12,padding:"10px 14px",marginBottom:14,border:"1px solid #FF444440"}}><p style={{color:"#FF6B6B",fontSize:13,fontWeight:600}}>❌ {error}</p></div>}
 
           <button onClick={login} disabled={loading||!email||!pw} style={{width:"100%",background:email&&pw?`linear-gradient(135deg,${BLU},${BLU2})`:DARK,border:"none",borderRadius:16,padding:16,color:email&&pw?"#fff":"#8892B0",fontWeight:700,fontSize:16,cursor:email&&pw?"pointer":"not-allowed",display:"flex",alignItems:"center",justifyContent:"center",gap:10,boxShadow:email&&pw?`0 8px 24px rgba(26,62,189,0.4)`:"none"}}>
@@ -4471,6 +4444,34 @@ function LoginScreen({ onBack }) {
           <p style={{color:BLU2,fontSize:12,fontWeight:600,marginBottom:4}}>🛡️ Accès sécurisé</p>
           <p style={{color:"#8892B0",fontSize:11,lineHeight:1.5}}>Seuls les comptes autorisés par le gérant peuvent accéder à l'application.</p>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// Compte connecté mais sans rôle dans la collection "roles" : aucun accès.
+// L'identifiant est affiché pour que le gérant puisse donner un rôle (voir SECURITE.md).
+function SansAcces({ email, uid, onDeconnexion }){
+  const [copie,setCopie]=useState(false);
+  function copier(){
+    if(navigator.clipboard) navigator.clipboard.writeText(uid).then(()=>{setCopie(true);setTimeout(()=>setCopie(false),2000);}).catch(()=>{});
+  }
+  return (
+    <div style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24,background:DARK,color:"#F8FAFF",fontFamily:"'DM Sans',sans-serif"}}>
+      <div style={{width:"100%",maxWidth:380,textAlign:"center"}}>
+        <Logo size={70} style={{margin:"0 auto 16px"}} />
+        <p style={{fontWeight:700,fontSize:18,marginBottom:8}}>🔒 Ce compte n'a pas encore d'accès</p>
+        <p style={{color:"#8892B0",fontSize:13,lineHeight:1.5,marginBottom:18}}>
+          {email?<><b style={{color:"#C8D0E7"}}>{email}</b> est bien connecté, mais </>:"Ce compte est bien connecté, mais "}
+          le gérant ne lui a pas encore donné de rôle (« gerant » ou « comptoir ») dans la base.
+        </p>
+        <div style={{background:CARD,borderRadius:16,padding:16,border:`1px solid ${BDR}`,marginBottom:18,textAlign:"left"}}>
+          <p style={{fontSize:11,color:"#8892B0",letterSpacing:1,textTransform:"uppercase",marginBottom:6}}>Identifiant du compte (UID)</p>
+          <p style={{fontFamily:"monospace",fontSize:13,wordBreak:"break-all",marginBottom:10}}>{uid}</p>
+          <button onClick={copier} style={{background:"none",border:`1px solid ${BLU2}`,borderRadius:10,padding:"8px 12px",color:BLU2,fontWeight:600,cursor:"pointer"}}>{copie?"✓ Copié":"📋 Copier"}</button>
+          <p style={{color:"#8892B0",fontSize:12,lineHeight:1.5,marginTop:10}}>Gérant : console Firebase → Firestore → collection <b>roles</b> → document avec cet identifiant → champ <b>role</b>.</p>
+        </div>
+        <button onClick={onDeconnexion} style={{width:"100%",background:`linear-gradient(135deg,${BLU},${BLU2})`,border:"none",borderRadius:16,padding:16,color:"#fff",fontWeight:700,fontSize:16,cursor:"pointer"}}>Se déconnecter</button>
       </div>
     </div>
   );
@@ -4871,12 +4872,14 @@ export default function App(){
   const isVitrine = new URLSearchParams(window.location.search).get("vitrine")==="1";
 
   useEffect(()=>{
-    const unsub = onAuthStateChanged(auth, u=>{ setUser(u); setAuthReady(true); });
+    const unsub = surChangementAuth(u=>{ setUser(u); setAuthReady(true); });
     return ()=>unsub();
   },[]);
+  // Rôle du compte connecté (collection "roles") : gérant, comptoir, ou aucun accès.
+  const role = useRole();
 
   async function handleLogout(){
-    await signOut(auth);
+    await deconnexion();
     setUser(null);
   }
 
@@ -4918,6 +4921,9 @@ export default function App(){
   const [stockMvts,      upsertStockMvt,     _rmStockMvt,   stockReady]= useFireCollection("stockMvts", []);
   const [showLogin,       setShowLogin]       = useState(false);
   const [employeActifApp, setEmployeActifApp] = useState(null);
+  // Changement de compte (connexion, déconnexion) : on repart de l'écran d'accueil du compte.
+  const uidConnecte = user?.uid || null;
+  useEffect(()=>{ setShowLogin(false); setEmployeActifApp(null); },[uidConnecte]);
  const allReady = cmdReady&&fripReady&&livReady&&cliReady&&tarReady&&rewReady&&pinReady&&pwReady&&pmtReady&&promoReady&&statReady&&objReady&&depReady&&clotReady&&clotMensReady&&vfReady&&empReady&&jourReady&&prodReady&&stockReady;
 
   function setCommandes(fn){
@@ -4949,29 +4955,62 @@ export default function App(){
     promos.forEach(p=>{ if(!next.find(u=>String(u.id)===String(p.id))) removePromo(String(p.id)); });
   }
 
-  if(!authReady) return (
+  const ecranAttente = (texte) => (
     <div style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",background:DARK}}>
       <Logo size={80} style={{margin:"0 auto"}} />
       <p style={{fontFamily:"'Bebas Neue',cursive",fontSize:22,letterSpacing:3,color:BLU2,marginTop:16}}>JOKER LAVERIE</p>
-      <p style={{color:"#8892B0",fontSize:13,marginTop:8}}>Vérification...</p>
+      <p style={{color:"#8892B0",fontSize:13,marginTop:8}}>{texte}</p>
     </div>
   );
 
- if(!user && !showLogin && !employeActifApp) return (
-    allReady
-      ? <ChoixEmploye employes={employes||[]} onChoix={e=>setEmployeActifApp(e)} onGerant={()=>setShowLogin(true)} />
-      : <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"#060D1F"}}><p style={{color:"#4A7BF7"}}>Chargement...</p></div>
+  if(!authReady) return ecranAttente("Vérification...");
+
+  // Personne n'est connecté : le téléphone de la boutique se connecte une fois avec
+  // le compte « comptoir », le gérant avec son propre compte (voir SECURITE.md).
+  if(!user) return (
+    <LoginScreen
+      titre="Connexion"
+      aide="Téléphone de la boutique : connecte le compte comptoir une seule fois, ensuite chaque employé choisit son nom. Gérant : ton compte habituel."
+      resterParDefaut
+    />
   );
 
-  if(!user && !employeActifApp) return <LoginScreen onBack={()=>setShowLogin(false)} />;
+  if(!role.pret) return ecranAttente("Vérification du compte...");
 
-  if(!allReady) return (
-    <div style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",background:DARK}}>
-      <Logo size={80} style={{margin:"0 auto"}} />
-      <p style={{fontFamily:"'Bebas Neue',cursive",fontSize:22,letterSpacing:3,color:BLU2,marginTop:16}}>JOKER LAVERIE</p>
-      <p style={{color:"#8892B0",fontSize:13,marginTop:8}}>Chargement...</p>
-    </div>
+  if(role.role!=="gerant" && role.role!=="comptoir") return (
+    <SansAcces email={user.email} uid={user.uid} onDeconnexion={handleLogout} />
   );
+
+  // ── Téléphone de la boutique (compte comptoir) : choix de l'employé + PIN, puis espace employé ──
+  if(role.role==="comptoir"){
+    if(showLogin) return (
+      <LoginScreen
+        onBack={()=>setShowLogin(false)}
+        aide="Après ta déconnexion, il faudra reconnecter le compte comptoir sur ce téléphone."
+      />
+    );
+    if(!allReady) return ecranAttente("Chargement...");
+    if(!employeActifApp) return (
+      <ChoixEmploye employes={employes||[]} onChoix={e=>setEmployeActifApp(e)} onGerant={()=>setShowLogin(true)} />
+    );
+    return (
+      <EspaceEmploye
+        employe={employeActifApp}
+        commandes={commandes} upsertCmd={upsertCmd}
+        clients={clients} upsertClient={upsertClient}
+        tarifs={tarifs} promos={promos} rewards={rewards}
+        livreurs={livreurs} upsertLivreur={upsertLivreur}
+        paiementConfig={paiementConfig} statutLaverie={statutLaverie}
+        depenses={depenses} upsertDepense={upsertDepense}
+        clotures={clotures} upsertCloture={upsertCloture}
+        upsertJournal={upsertJournal}
+        onDeconnexion={()=>setEmployeActifApp(null)}
+      />
+    );
+  }
+
+  // ── Gérant ──
+  if(!allReady) return ecranAttente("Chargement...");
 
   return (
     <div style={{minHeight:"100vh",background:DARK,fontFamily:"'DM Sans',sans-serif",color:"#F8FAFF",maxWidth:420,margin:"0 auto"}}>

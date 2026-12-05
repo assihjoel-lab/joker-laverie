@@ -1,0 +1,194 @@
+rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// JOKER Laverie — règles Firestore, ÉTAPE 1 (transition)
+//
+// NE PAS PUBLIER avant que l'appli joker-laverie sache se connecter avec le
+// compte « comptoir » (voir SECURITE.md, étape 1). Sinon le téléphone de la
+// boutique ne voit plus rien.
+//
+// Ce que cette étape ferme : codes PIN, mot de passe admin, numéros Flooz /
+// T-Money, tarifs, caisse, dépenses, journal, stock, suppressions.
+// Ce qui reste ouvert (jusqu'à l'étape 2) : la LECTURE des commandes et des
+// fiches clients, parce que l'appli client publique (joker-client) les
+// télécharge encore en entier.
+// ─────────────────────────────────────────────────────────────────────────────
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Qui est qui ──
+    // Les rôles se donnent à la main dans la console Firebase :
+    //   collection "roles", document = UID du compte, champ role = "gerant" ou "comptoir".
+    // Un compte Firebase sans document dans "roles" n'a AUCUN droit : n'importe qui
+    // sur Internet peut se créer un compte, donc "être connecté" ne suffit pas.
+    function connecte() {
+      return request.auth != null;
+    }
+    function monRole() {
+      return get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role;
+    }
+    function gerant() {
+      return connecte() && monRole() == "gerant";
+    }
+    function equipe() {
+      return connecte() && monRole() in ["gerant", "comptoir"];
+    }
+    // La modification ne touche que ces champs.
+    function seulement(champs) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(champs);
+    }
+
+    // ── Appli client publique (sans compte), en attendant l'étape 2 ──
+
+    // Demande de ramassage envoyée depuis joker-client : une nouvelle commande « RAM-1234 »,
+    // jamais payée, jamais avancée, et jamais à la place d'une commande existante.
+    function demandeRamassageValide(id) {
+      let d = request.resource.data;
+      return id.matches("RAM-[0-9]{4}")
+        && d.id == id
+        && d.statut == "En cours"
+        && d.get("paiementConfirme", false) == false
+        && d.get("livraisonStatut", "") == "pending"
+        && d.get("total", 0) is number
+        && d.get("total", 0) >= 0
+        && d.get("total", 0) <= 500000
+        && d.get("points", 0) is int
+        && d.get("points", 0) <= d.get("total", 0) / 100
+        && !d.keys().hasAny(["paiements", "payeLe", "remisLe", "remisPar", "etape", "etapes",
+                             "emplacement", "recompenseAppliquee", "remiseSansPaiement"]);
+    }
+
+    // Avis laissé par le client sur sa commande : une note de 1 à 5 et un commentaire.
+    function avisValide() {
+      let d = request.resource.data;
+      return seulement(["note", "commentaire"])
+        && d.note is int
+        && d.note >= 1
+        && d.note <= 5
+        && d.get("commentaire", "") is string
+        && d.get("commentaire", "").size() <= 500;
+    }
+
+    // Fiche créée par joker-client lors d'une première demande de ramassage.
+    function nouveauClientValide(id) {
+      let d = request.resource.data;
+      return id.matches("cli_RAM-[0-9]{4}")
+        && d.id == id
+        && d.nom is string
+        && d.nom.size() > 0
+        && d.nom.size() <= 80
+        && d.get("points", 0) is int
+        && d.get("points", 0) <= d.get("totalDepense", 0) / 100
+        && d.get("totalDepense", 0) <= 500000
+        && d.get("referralRewarded", false) == false
+        && d.get("historique", []).size() <= 1
+        && !d.keys().hasAny(["recompensesUtilisees"]);
+    }
+
+    // Client existant qui fait une demande de ramassage : une ligne de plus dans son
+    // historique, rien d'autre (pas de points, pas de changement de nom ou de numéro).
+    function ajoutHistoriqueValide() {
+      let d = request.resource.data;
+      let avant = resource.data;
+      return seulement(["historique", "totalDepense", "codeClient"])
+        && d.historique is list
+        && d.historique.size() == avant.get("historique", []).size() + 1
+        && d.get("totalDepense", 0) is number
+        && d.get("totalDepense", 0) >= avant.get("totalDepense", 0)
+        && d.get("totalDepense", 0) <= avant.get("totalDepense", 0) + 500000
+        && (avant.get("codeClient", "") == "" || d.get("codeClient", "") == avant.get("codeClient", ""));
+    }
+
+    // ── Rôles : chacun peut lire le sien, personne ne peut les écrire depuis une appli ──
+    match /roles/{uid} {
+      allow get: if connecte() && request.auth.uid == uid;
+    }
+
+    // ── Réglages ──
+    match /config/{docId} {
+      // Public : prix, cadeaux fidélité, boutique ouverte ou fermée (appli client, vitrine).
+      allow read: if docId in ["tarifs", "rewards", "statut"];
+      // Équipe : numéros de paiement et compteur de tickets.
+      allow read: if equipe() && docId in ["paiements", "compteurTickets"];
+      // Le comptoir fait avancer le compteur de tickets, jamais en arrière.
+      allow create, update: if equipe()
+        && docId == "compteurTickets"
+        && request.resource.data.keys().hasOnly(["n"])
+        && request.resource.data.n is int
+        && (resource == null || request.resource.data.n > resource.data.n);
+      // Gérant : tout, y compris pin, adminPw, objectif, tarifs, numéros Flooz / T-Money.
+      allow read, write: if gerant();
+    }
+
+    // ── Personnel ──
+    match /employes/{id} {
+      allow read: if equipe();
+      allow write: if gerant();
+    }
+    match /livreurs/{id} {
+      allow read: if equipe();
+      allow update: if equipe() && seulement(["courses"]);
+      allow write: if gerant();
+    }
+
+    // ── Linge et clients ──
+    match /commandes/{id} {
+      allow read: if true; // ÉTAPE 1 SEULEMENT : joker-client lit encore toutes les commandes.
+      allow create, update: if equipe();
+      allow delete: if gerant();
+      allow create: if demandeRamassageValide(id);
+      allow update: if avisValide();
+    }
+    match /clients/{id} {
+      allow read: if true; // ÉTAPE 1 SEULEMENT : joker-client lit encore toutes les fiches.
+      allow create, update: if equipe();
+      allow delete: if gerant();
+      allow create: if nouveauClientValide(id);
+      allow update: if ajoutHistoriqueValide();
+    }
+
+    // ── Argent ──
+    match /depenses/{id} {
+      allow read, create: if equipe();
+      allow update, delete: if gerant();
+    }
+    match /clotures/{id} {
+      allow read: if equipe();
+      // Une seule clôture par jour, et l'employé ne peut plus la modifier ensuite.
+      allow create: if equipe() && id == "clo_" + request.resource.data.dateISO;
+      allow update, delete: if gerant();
+    }
+
+    // ── Journal : l'équipe ajoute, seul le gérant lit ; personne ne réécrit l'histoire ──
+    match /journal/{id} {
+      allow create: if equipe();
+      allow read, delete: if gerant();
+    }
+
+    // ── Vitrine et promotions (publiques en lecture) ──
+    match /friperie/{id} {
+      allow read: if true;
+      allow write: if gerant();
+    }
+    match /promos/{id} {
+      allow read: if true;
+      allow write: if gerant();
+    }
+
+    // ── Réservé au gérant ──
+    match /cloturesMensuelles/{id} {
+      allow read, write: if gerant();
+    }
+    match /ventesFriperie/{id} {
+      allow read, write: if gerant();
+    }
+    match /produits/{id} {
+      allow read, write: if gerant();
+    }
+    match /stockMvts/{id} {
+      allow read, write: if gerant();
+    }
+
+    // Tout ce qui n'est pas listé ci-dessus est interdit.
+  }
+}

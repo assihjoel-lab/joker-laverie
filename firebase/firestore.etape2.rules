@@ -1,0 +1,160 @@
+rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// JOKER Laverie — règles Firestore, ÉTAPE 2 (cible finale)
+//
+// NE PAS PUBLIER avant que l'appli client (joker-client) soit réécrite : elle doit
+// lire uniquement « suivi/{jeton} » et écrire uniquement dans « demandes » et
+// « avis » (voir SECURITE.md, étape 2).
+//
+// Différence avec l'étape 1 : plus personne hors de l'équipe ne lit les
+// commandes ni les fiches clients.
+// ─────────────────────────────────────────────────────────────────────────────
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function connecte() {
+      return request.auth != null;
+    }
+    function monRole() {
+      return get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role;
+    }
+    function gerant() {
+      return connecte() && monRole() == "gerant";
+    }
+    function equipe() {
+      return connecte() && monRole() in ["gerant", "comptoir"];
+    }
+    function seulement(champs) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(champs);
+    }
+    function texte(v, max) {
+      return v is string && v.size() <= max;
+    }
+
+    // ── Ce que le public peut envoyer (appli client, sans compte) ──
+
+    // Demande de ramassage : la boutique la lit puis crée elle-même la vraie commande.
+    function demandeValide() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(["nom", "tel", "adresse", "panier", "totalEstime", "codeParrain",
+                               "codeClient", "source", "statut", "creeLe"])
+        && d.keys().hasAll(["nom", "tel", "adresse", "panier", "statut", "creeLe"])
+        && texte(d.nom, 80) && d.nom.size() > 0
+        && texte(d.tel, 30) && d.tel.size() >= 8
+        && texte(d.adresse, 300)
+        && d.panier is list && d.panier.size() <= 20
+        && d.get("totalEstime", 0) is number && d.get("totalEstime", 0) <= 500000
+        && texte(d.get("codeParrain", ""), 20)
+        && texte(d.get("codeClient", ""), 20)
+        && texte(d.get("source", ""), 30)
+        && d.statut == "nouvelle"
+        && d.creeLe == request.time; // l'appli doit envoyer serverTimestamp()
+    }
+
+    // Avis sur une commande terminée.
+    function avisValide() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(["commandeId", "note", "commentaire", "creeLe"])
+        && texte(d.commandeId, 20)
+        && d.note is int && d.note >= 1 && d.note <= 5
+        && texte(d.get("commentaire", ""), 500)
+        && d.creeLe == request.time;
+    }
+
+    match /roles/{uid} {
+      allow get: if connecte() && request.auth.uid == uid;
+    }
+
+    // ── Suivi client : une fiche publique minimale par client ──
+    // Le nom du document est un jeton secret et long (au moins 20 caractères), mis dans
+    // le QR code du ticket et dans le lien WhatsApp. On peut lire une fiche si on a son
+    // jeton, mais jamais lister les fiches.
+    match /suivi/{jeton} {
+      allow get: if jeton.size() >= 20;
+      allow write: if equipe();
+    }
+    match /demandes/{id} {
+      allow create: if demandeValide();
+      allow read, update, delete: if equipe();
+    }
+    match /avis/{id} {
+      allow create: if avisValide();
+      allow read: if equipe();
+      allow delete: if gerant();
+    }
+
+    // ── Réglages ──
+    match /config/{docId} {
+      allow read: if docId in ["tarifs", "rewards", "statut"];
+      allow read: if equipe() && docId in ["paiements", "compteurTickets"];
+      allow create, update: if equipe()
+        && docId == "compteurTickets"
+        && request.resource.data.keys().hasOnly(["n"])
+        && request.resource.data.n is int
+        && (resource == null || request.resource.data.n > resource.data.n);
+      allow read, write: if gerant();
+    }
+
+    // ── Personnel ──
+    match /employes/{id} {
+      allow read: if equipe();
+      allow write: if gerant();
+    }
+    match /livreurs/{id} {
+      allow read: if equipe();
+      allow update: if equipe() && seulement(["courses"]);
+      allow write: if gerant();
+    }
+
+    // ── Linge et clients : équipe seulement ──
+    match /commandes/{id} {
+      allow read, create, update: if equipe();
+      allow delete: if gerant();
+    }
+    match /clients/{id} {
+      allow read, create, update: if equipe();
+      allow delete: if gerant();
+    }
+
+    // ── Argent ──
+    match /depenses/{id} {
+      allow read, create: if equipe();
+      allow update, delete: if gerant();
+    }
+    match /clotures/{id} {
+      allow read: if equipe();
+      allow create: if equipe() && id == "clo_" + request.resource.data.dateISO;
+      allow update, delete: if gerant();
+    }
+
+    match /journal/{id} {
+      allow create: if equipe();
+      allow read, delete: if gerant();
+    }
+
+    // ── Vitrine et promotions ──
+    match /friperie/{id} {
+      allow read: if true;
+      allow write: if gerant();
+    }
+    match /promos/{id} {
+      allow read: if true;
+      allow write: if gerant();
+    }
+
+    // ── Réservé au gérant ──
+    match /cloturesMensuelles/{id} {
+      allow read, write: if gerant();
+    }
+    match /ventesFriperie/{id} {
+      allow read, write: if gerant();
+    }
+    match /produits/{id} {
+      allow read, write: if gerant();
+    }
+    match /stockMvts/{id} {
+      allow read, write: if gerant();
+    }
+  }
+}
