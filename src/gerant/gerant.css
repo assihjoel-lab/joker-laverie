@@ -1,0 +1,420 @@
+/* Côté gérant — mêmes couleurs que l'espace employé, plus la version large (ordinateur). */
+
+/* ── En-tête : boutique ouverte / fermée ── */
+.ej-boutique {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+  border: none;
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-height: 48px;
+  font-weight: 800;
+  color: #fff !important;
+  background: rgba(255, 255, 255, 0.15);
+  text-align: left;
+}
+.ej-boutique .voyant {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.3);
+  flex-shrink: 0;
+}
+.ej-boutique.fermee {
+  background: rgba(198, 40, 40, 0.9);
+}
+.ej-boutique.fermee .voyant {
+  background: #fff;
+  box-shadow: none;
+}
+.ej-boutique .msg {
+  font-weight: 600;
+  opacity: 0.9;
+}
+.ej-boutique .action {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+/* ── Blocs du tableau de bord ── */
+.ej-bloc-titre {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 10px;
+}
+.ej-bloc-titre h2 {
+  font-size: 18px;
+  font-weight: 800;
+}
+.ej-lien {
+  background: none;
+  border: none;
+  color: var(--bleu) !important;
+  font-weight: 800;
+  padding: 4px 0;
+  min-height: 36px;
+}
+.ej-fleche {
+  font-size: 26px;
+  color: var(--doux);
+  flex-shrink: 0;
+}
+.ej-alertes .ej-carte {
+  margin-bottom: 8px;
+}
+.ej-alertes .ej-tache .ico,
+.ej-menu .ej-tache .ico {
+  background: rgba(255, 255, 255, 0.75);
+}
+.ej-menu .ej-tache .ico {
+  background: var(--bleu-pale);
+}
+.ej-jauge {
+  height: 10px;
+  background: var(--bleu-pale);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 10px 0 4px;
+}
+.ej-jauge span {
+  display: block;
+  height: 100%;
+  background: var(--vert);
+  border-radius: 999px;
+}
+.ej-employe {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--bord);
+}
+.ej-employe:first-child {
+  padding-top: 0;
+}
+.ej-employe:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.ej-hist div.sensible {
+  color: var(--rouge);
+}
+.ej-hist div.sensible::before {
+  background: var(--rouge);
+}
+.ej-etapes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.ej-etapes .ej-chiffre {
+  padding: 8px 2px;
+}
+.ej-etapes .ej-chiffre b {
+  font-size: 22px;
+}
+.ej-etapes .ej-chiffre span {
+  display: block;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.ej-chiffre.pret b {
+  color: var(--vert);
+}
+.ej-lien-ligne {
+  all: unset;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.ej-lien-ligne:focus-visible,
+.ej-lien:focus-visible {
+  outline: 3px solid var(--bleu2);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ── Graphique 30 jours ── */
+.ej-graph .barres {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 90px;
+  border-bottom: 1px solid var(--bord);
+}
+.ej-graph .barre {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  padding: 0;
+  background: #b9c8f5;
+  border-radius: 3px 3px 0 0;
+}
+.ej-graph .barre.auj {
+  background: var(--bleu);
+}
+.ej-graph .barre.on {
+  background: var(--vert);
+}
+
+/* ── Choix du jour / du mois ── */
+.ej-navdate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--carte);
+  border: 1px solid var(--bord);
+  border-radius: 14px;
+  padding: 6px;
+  margin-bottom: 12px;
+}
+.ej-navdate button {
+  width: 52px;
+  height: 44px;
+  border: none;
+  border-radius: 10px;
+  background: var(--bleu-pale);
+  color: var(--bleu) !important;
+  font-size: 22px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.ej-navdate button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.ej-navdate p {
+  flex: 1;
+  text-align: center;
+}
+.ej-navdate p::first-letter {
+  text-transform: uppercase;
+}
+
+/* ── Tableau du mois ── */
+.ej-tableau {
+  background: var(--carte);
+  border: 1px solid var(--bord);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.ej-tableau .tete,
+.ej-tableau button {
+  display: grid;
+  grid-template-columns: 1.1fr 1.3fr 1.1fr 1fr;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-bottom: 1px solid var(--bord);
+  background: none;
+  font-size: 14px;
+  text-align: right;
+}
+.ej-tableau .tete {
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--doux);
+  background: #f7f9fd;
+}
+.ej-tableau span:first-child {
+  text-align: left;
+}
+.ej-tableau button.vide {
+  color: var(--doux) !important;
+}
+.ej-tableau button:last-child {
+  border-bottom: none;
+}
+
+/* ── Journal ── */
+.ej-journal-jour {
+  font-weight: 800;
+  margin: 16px 0 6px;
+}
+.ej-journal-jour::first-letter {
+  text-transform: uppercase;
+}
+.ej-journal-ligne {
+  display: flex;
+  gap: 10px;
+  background: var(--carte);
+  border: 1px solid var(--bord);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+}
+.ej-journal-ligne .h {
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--doux);
+  min-width: 44px;
+}
+.ej-journal-ligne .type {
+  color: var(--bleu);
+  font-weight: 700;
+  font-size: 14px;
+}
+.ej-journal-ligne.sensible {
+  border-color: var(--rouge);
+  background: var(--rouge-pale);
+}
+.ej-journal-ligne.sensible .type {
+  color: var(--rouge);
+}
+
+/* ── Divers ── */
+.ej-menu .ej-carte {
+  margin-bottom: 10px;
+}
+.ej-mini {
+  border: 1px solid var(--rouge);
+  background: var(--carte);
+  color: var(--rouge) !important;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 8px;
+  margin-left: 8px;
+  min-height: 34px;
+}
+.ej-ligne.annule {
+  color: var(--doux);
+  text-decoration: line-through;
+  font-size: 14px;
+}
+.ej-carte.eteint {
+  opacity: 0.6;
+}
+.ej-nav-marque {
+  display: none;
+}
+
+/* ── Version large (ordinateur) ── */
+@media (min-width: 900px) {
+  .ej.gerant {
+    max-width: none;
+    padding-left: 230px;
+    padding-bottom: 32px;
+  }
+  .ej.gerant .ej-nav {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    width: 230px;
+    max-width: none;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 16px 12px;
+    border-top: none;
+    border-right: 1px solid var(--bord);
+  }
+  .ej.gerant .ej-nav-marque {
+    display: block;
+    font-weight: 900;
+    font-size: 22px;
+    letter-spacing: 1px;
+    color: var(--bleu);
+    padding: 4px 12px 16px;
+  }
+  .ej.gerant .ej-nav-marque span {
+    display: block;
+    font-size: 13px;
+    letter-spacing: 0;
+    color: var(--doux);
+    font-weight: 700;
+  }
+  .ej.gerant .ej-nav button {
+    flex: 0 0 auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    font-size: 16px;
+    padding: 12px 14px;
+    border-top: none;
+    border-left: 4px solid transparent;
+    border-radius: 12px;
+  }
+  .ej.gerant .ej-nav button.on {
+    border-left-color: var(--bleu);
+  }
+  .ej.gerant .ej-nav button .ico {
+    font-size: 22px;
+    width: 28px;
+    text-align: center;
+  }
+  .ej.gerant .ej-nav .pastille {
+    position: static;
+    margin-left: auto;
+  }
+  .ej.gerant .ej-entete {
+    padding: 20px 32px 22px;
+  }
+  .ej.gerant .ej-entete > * {
+    max-width: 1180px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .ej.gerant .ej-boutique {
+    max-width: 1180px;
+    display: flex;
+  }
+  .ej.gerant .ej-page,
+  .ej.gerant .ej-titre {
+    max-width: 1180px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  /* Écrans du comptoir : on garde une largeur de formulaire. */
+  .ej.gerant[data-onglet="depot"] .ej-page,
+  .ej.gerant[data-onglet="depot"] .ej-titre,
+  .ej.gerant[data-onglet="remise"] .ej-page,
+  .ej.gerant[data-onglet="remise"] .ej-titre,
+  .ej.gerant[data-onglet="atelier"] .ej-page,
+  .ej.gerant[data-onglet="atelier"] .ej-titre,
+  .ej.gerant[data-onglet="gestion"] .ej-page,
+  .ej.gerant[data-onglet="gestion"] .ej-titre {
+    max-width: 760px;
+  }
+  .ej.gerant .ej-onglets {
+    margin: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .ej-grille {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
+    align-items: start;
+  }
+  .ej.gerant .ej-voile {
+    align-items: center;
+    padding-left: 230px;
+  }
+  .ej.gerant .ej-feuille {
+    max-width: 560px;
+    max-height: 88vh;
+    border-radius: 22px;
+  }
+  .ej.gerant .ej-toast {
+    bottom: 28px;
+    left: calc(50% + 115px);
+  }
+  .ej.gerant .ej-graph .barres {
+    height: 120px;
+  }
+}

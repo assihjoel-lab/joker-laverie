@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useEspace, Bouton, Carte, Feuille, Ligne, Section, Puce, Coche, Champ, BadgeEtape, Compteur } from "./ui";
 import { FeuillePret } from "./Atelier";
+import ModifierCommande from "../gerant/ModifierCommande";
 import { remarquesDe } from "./CarteCommande";
 import { ETAPES, etapeDe, etapeSuivante, infoEtape } from "../metier/etapes";
 import { lignesDe, montantLigne, estAuKilo } from "../metier/calculs";
@@ -12,17 +13,24 @@ import { MODES_PAIEMENT, FLOOZ_DEFAUT, TMONEY_DEFAUT, labelMode, labelLivraison 
 import { francs, quand, heure, telValide, telInternational } from "../metier/format";
 
 export default function FicheCommande({ c, onFermer }) {
-  const { actions, livreurs, aller } = useEspace();
+  const { actions, livreurs, aller, gerant } = useEspace();
   const etape = etapeDe(c);
   const suivante = etapeSuivante(etape);
   const [pourPret, setPourPret] = useState(false);
   const [poids, setPoids] = useState(String(c.poids || ""));
   const [choixEtape, setChoixEtape] = useState(false);
+  // Réservé au gérant : modifier, retirer un paiement, supprimer.
+  const [modifier, setModifier] = useState(false);
+  const [retrait, setRetrait] = useState(null);
+  const [suppression, setSuppression] = useState(false);
   const remarques = remarquesDe(c);
   const reste = resteAPayer(c);
   const livreursActifs = (livreurs || []).filter((l) => l.actif !== false);
 
   if (pourPret) return <FeuillePret c={c} onFermer={() => setPourPret(false)} />;
+  if (gerant && modifier) return <ModifierCommande c={c} onFermer={() => setModifier(false)} />;
+  if (gerant && retrait !== null) return <FeuilleRetrait c={c} index={retrait} onFermer={() => setRetrait(null)} />;
+  if (gerant && suppression) return <FeuilleSuppression c={c} onFermer={() => setSuppression(false)} />;
 
   function avancerVers(e) {
     setChoixEtape(false);
@@ -117,8 +125,25 @@ export default function FicheCommande({ c, onFermer }) {
         <Carte className={reste === 0 ? "ok" : ""}>
           <Ligne g="Total" d={francs(c.total)} />
           {paiementsDe(c).map((p, i) => (
-            <Ligne key={i} g={`${labelMode(p.mode)}${p.ts ? " · " + quand(p.ts) : ""}${p.par ? " · " + p.par : ""}`} d={francs(p.montant)} />
+            <Ligne
+              key={i}
+              g={`${labelMode(p.mode)}${p.ts ? " · " + quand(p.ts) : ""}${p.par ? " · " + p.par : ""}`}
+              d={
+                <>
+                  {francs(p.montant)}
+                  {gerant && (
+                    <button type="button" className="ej-mini" onClick={() => setRetrait(i)} aria-label={`Retirer le paiement de ${francs(p.montant)}`}>
+                      Retirer
+                    </button>
+                  )}
+                </>
+              }
+            />
           ))}
+          {gerant &&
+            (c.paiementsAnnules || []).map((p, i) => (
+              <Ligne key={"a" + i} className="annule" g={`Retiré par ${p.annulePar || "?"} ${quand(p.annuleLe)} · ${p.raison || ""}`} d={francs(p.montant)} />
+            ))}
           <Ligne g={reste > 0 ? "Reste à payer" : "Paiement"} d={reste > 0 ? francs(reste) : "✓ Payé"} className="total" />
         </Carte>
         {reste > 0 && <PaiementForm key={reste} c={c} />}
@@ -173,6 +198,16 @@ export default function FicheCommande({ c, onFermer }) {
                 <b>Relancé sur WhatsApp</b> <span className="ej-doux ej-petit">{quand(c.relanceLe)}</span>
               </div>
             )}
+            {gerant &&
+              (c.modifs || []).map((m, i) => (
+                <div key={"m" + i}>
+                  <b>Modifiée</b>{" "}
+                  <span className="ej-doux ej-petit">
+                    {quand(m.ts)}
+                    {m.par ? " · " + m.par : ""} · {m.resume}
+                  </span>
+                </div>
+              ))}
           </div>
         </Section>
       )}
@@ -190,6 +225,78 @@ export default function FicheCommande({ c, onFermer }) {
           Créé à {heure(c.createdAt)}
         </p>
       </Section>
+
+      {gerant && (
+        <Section titre="Corrections (gérant)">
+          <div className="ej-pile">
+            <Bouton variante="secondaire" onClick={() => setModifier(true)}>
+              ✏️ Modifier la commande
+            </Bouton>
+            <Bouton variante="danger" onClick={() => setSuppression(true)}>
+              🗑️ Supprimer la commande
+            </Bouton>
+          </div>
+        </Section>
+      )}
+    </Feuille>
+  );
+}
+
+// Retirer un paiement saisi par erreur (gérant). La raison est notée au journal.
+function FeuilleRetrait({ c, index, onFermer }) {
+  const { actions } = useEspace();
+  const p = paiementsDe(c)[index];
+  const [raison, setRaison] = useState("");
+  if (!p) return null;
+  const ok = raison.trim().length >= 3;
+  return (
+    <Feuille titre="Retirer un paiement" onFermer={onFermer}>
+      <Carte className="attention">
+        <Ligne g={`${labelMode(p.mode)}${p.ts ? " · " + quand(p.ts) : ""}${p.par ? " · " + p.par : ""}`} d={francs(p.montant)} className="total" />
+        <p className="ej-petit">
+          Ce paiement ne comptera plus dans la caisse ni dans les chiffres. Il reste visible dans la fiche et au journal.
+        </p>
+      </Carte>
+      <Champ label="Pourquoi ? *" multiligne value={raison} onChange={(e) => setRaison(e.target.value)} placeholder="Ex : saisi deux fois, le client n'a finalement pas payé…" autoFocus />
+      <Bouton
+        variante="danger"
+        disabled={!ok}
+        onClick={() => {
+          actions.retirerPaiement(c, index, raison.trim());
+          onFermer();
+        }}
+      >
+        ↩️ Retirer {francs(p.montant)}
+      </Bouton>
+    </Feuille>
+  );
+}
+
+// Supprimer une commande saisie par erreur (gérant).
+function FeuilleSuppression({ c, onFermer }) {
+  const { actions } = useEspace();
+  const [raison, setRaison] = useState("");
+  const paye = paiementsDe(c).reduce((s, p) => s + (p.montant || 0), 0);
+  const ok = raison.trim().length >= 3;
+  return (
+    <Feuille titre={`Supprimer ${c.id} ?`} onFermer={onFermer}>
+      <Carte className="alerte">
+        <p className="ej-gras">
+          {c.client} · {francs(c.total)}
+        </p>
+        <p className="ej-petit" style={{ marginTop: 6 }}>
+          La commande disparaît de l'atelier, de la caisse et de l'historique du client. On ne peut pas revenir en arrière.
+        </p>
+        {paye > 0 && (
+          <p className="ej-petit ej-gras" style={{ marginTop: 6 }}>
+            ⚠️ {francs(paye)} déjà encaissés sur cette commande ne compteront plus dans les chiffres.
+          </p>
+        )}
+      </Carte>
+      <Champ label="Pourquoi ? *" multiligne value={raison} onChange={(e) => setRaison(e.target.value)} placeholder="Ex : commande en double, erreur de saisie…" autoFocus />
+      <Bouton variante="danger" disabled={!ok} onClick={() => actions.supprimerCommande(c, raison.trim())}>
+        🗑️ Supprimer définitivement
+      </Bouton>
     </Feuille>
   );
 }

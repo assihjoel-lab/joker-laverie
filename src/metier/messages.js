@@ -48,6 +48,25 @@ export function messageDepot(c) {
     .join("\n");
 }
 
+// Après une correction de la commande par le gérant.
+export function messageModification(c) {
+  return [
+    `🃏 *${BOUTIQUE.nom}*`,
+    ``,
+    `Bonjour ${c.client}, votre commande (ticket *${c.id}*) a été mise à jour.`,
+    ``,
+    detailArticles(c),
+    c.livraison ? `🛵 Livraison : ${labelLivraison(c.livraison)}` : null,
+    ``,
+    `💰 *Nouveau total : ${fmt(c.total)} FCFA*`,
+    lignePaiement(c),
+    ``,
+    `Merci de votre confiance. 🙏`,
+  ]
+    .filter((l) => l !== null)
+    .join("\n");
+}
+
 export function messagePret(c) {
   const reste = resteAPayer(c);
   return [

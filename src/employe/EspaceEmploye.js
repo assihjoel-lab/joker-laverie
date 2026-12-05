@@ -1,6 +1,9 @@
-// Interface de l'employé au comptoir : navigation, actions sur les commandes, journal.
+// Interface du comptoir : navigation, actions sur les commandes, journal.
+// Avec gerant = true, c'est le côté gérant : mêmes écrans du comptoir, plus le
+// tableau de bord, l'argent et la gestion, et des corrections réservées au gérant.
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./employe.css";
+import "../gerant/gerant.css";
 import { EspaceContext } from "./ui";
 import Accueil from "./Accueil";
 import Depot from "./Depot";
@@ -9,11 +12,15 @@ import Remise from "./Remise";
 import Caisse from "./Caisse";
 import FicheCommande from "./FicheCommande";
 import Guide from "./Guide";
+import TableauDeBord from "../gerant/TableauDeBord";
+import Argent from "../gerant/Argent";
+import Gestion from "../gerant/Gestion";
 import { estDemo, reinitialiserDemo } from "../data/backend";
 import { allerA, infoEtape, etapeDe } from "../metier/etapes";
-import { ajouterPaiement, majEtatPaiement } from "../metier/paiements";
+import { ajouterPaiement, majEtatPaiement, paiementsDe } from "../metier/paiements";
 import { recalculer } from "../metier/calculs";
 import { clientDeCommande, clientApresChangement, appliquerCadeau, tachesAFaire } from "../metier/commandes";
+import { commandeModifiee, paiementRetire, clientApresSuppression, alertesGerant } from "../metier/gestion";
 import { ouvrirWhatsApp, messageRelance, messageLivreur } from "../metier/messages";
 import { fmt, dateCourte, heure } from "../metier/format";
 import { labelMode, TARIFS_INIT } from "../metier/constantes";
@@ -26,24 +33,40 @@ const ONGLETS = [
   { id: "caisse", label: "Caisse", icone: "💰" },
 ];
 
+const ONGLETS_GERANT = [
+  { id: "accueil", label: "Accueil", icone: "📊" },
+  { id: "depot", label: "Dépôt", icone: "➕" },
+  { id: "atelier", label: "Atelier", icone: "🧺" },
+  { id: "remise", label: "Remise", icone: "🤝" },
+  { id: "argent", label: "Argent", icone: "💰" },
+  { id: "gestion", label: "Gestion", icone: "⚙️" },
+];
+
 export default function EspaceEmploye(props) {
-  const { employe, commandes, upsertCmd, clients, upsertClient, upsertJournal, upsertLivreur, onDeconnexion } = props;
+  const { employe, commandes, upsertCmd, clients, upsertClient, upsertJournal, upsertLivreur, onDeconnexion, gerant = false } = props;
   const tarifs = props.tarifs && props.tarifs.length > 0 ? props.tarifs : TARIFS_INIT;
   const [onglet, setOnglet] = useState("accueil");
   const [ficheId, setFicheId] = useState(null);
   const [remiseId, setRemiseId] = useState(null);
+  // Où ouvrir l'écran demandé (étape de l'atelier, jour de l'argent, rubrique de gestion).
+  const [cible, setCible] = useState({});
   const [guide, setGuide] = useState(false);
   const [toast, setToast] = useState(null);
   const minuterie = useRef(null);
 
   // Fond clair sur toute la page tant que l'interface employé est affichée.
+  // Côté gérant : la page peut prendre toute la largeur (ordinateur) ; index.html limite #root à 420 px.
   useEffect(() => {
     const avant = document.body.style.background;
     document.body.style.background = "#f2f5fb";
+    const racine = document.getElementById("root");
+    const largeurAvant = racine ? racine.style.maxWidth : "";
+    if (gerant && racine) racine.style.maxWidth = "none";
     return () => {
       document.body.style.background = avant;
+      if (racine) racine.style.maxWidth = largeurAvant;
     };
-  }, []);
+  }, [gerant]);
 
   function notifier(texte) {
     clearTimeout(minuterie.current);
@@ -143,6 +166,38 @@ export default function EspaceEmploye(props) {
       journal("statut", `${c.client} · ${c.id} → Remis${raisonSansPaiement ? " SANS PAIEMENT : " + raisonSansPaiement : ""}`);
       return maj;
     },
+    // ── Réservé au gérant ──
+    modifierCommande(c, champs) {
+      const { commande, resume } = commandeModifiee(c, champs, par);
+      upsertCmd(commande).catch(erreur);
+      const cli = clientDeCommande(clients, c);
+      if (cli) {
+        let maj = clientApresChangement(cli, commande);
+        if (commande.total !== c.total) maj = { ...maj, totalDepense: Math.max(0, (cli.totalDepense || 0) + (commande.total - c.total)) };
+        if (commande.tel && commande.tel !== c.tel) maj = { ...maj, tel: commande.tel };
+        upsertClient(maj).catch(erreur);
+      }
+      journal("modif_commande", `${c.client} · ${c.id} · ${resume}`);
+      notifier("✏️ Commande modifiée");
+      return commande;
+    },
+    retirerPaiement(c, index, raison) {
+      const p = paiementsDe(c)[index];
+      if (!p) return c;
+      const maj = paiementRetire(c, index, raison, par);
+      enregistrer(maj, c);
+      journal("correction_paiement", `${c.client} · ${c.id} · ${fmt(p.montant)} F ${labelMode(p.mode)} retiré · ${raison}`);
+      notifier(`↩️ Paiement de ${fmt(p.montant)} F retiré`);
+      return maj;
+    },
+    supprimerCommande(c, raison) {
+      props.removeCmd(String(c.id)).catch(erreur);
+      const cli = clientDeCommande(clients, c);
+      if (cli) upsertClient(clientApresSuppression(cli, c)).catch(erreur);
+      journal("suppression", `${c.client} · ${c.id} · ${fmt(c.total)} F${raison ? " · " + raison : ""}`);
+      setFicheId(null);
+      notifier(`🗑️ Commande ${c.id} supprimée`);
+    },
     donnerCadeau(c, r) {
       const cli = clientDeCommande(clients, c);
       if (!cli || (cli.points || 0) < r.pts) return c;
@@ -158,10 +213,17 @@ export default function EspaceEmploye(props) {
 
   const taches = useMemo(() => tachesAFaire(commandes), [commandes]);
   const nbPrets = commandes.filter((c) => etapeDe(c) === "pret").length;
+  const { journal: journalListe, clotures, produits } = props;
+  const alertes = useMemo(
+    () => (gerant ? alertesGerant({ commandes, journal: journalListe, clotures, produits, taches }) : []),
+    [gerant, commandes, journalListe, clotures, produits, taches]
+  );
+  const onglets = gerant ? ONGLETS_GERANT : ONGLETS;
 
   function aller(id, opts = {}) {
     setOnglet(id);
     if (id === "remise") setRemiseId(opts.commandeId || null);
+    setCible({ ...opts, n: Date.now() });
     setFicheId(null);
     window.scrollTo(0, 0);
   }
@@ -176,13 +238,16 @@ export default function EspaceEmploye(props) {
     ouvrirFiche: setFicheId,
     ouvrirGuide: () => setGuide(true),
     taches,
+    gerant,
+    alertes,
+    cible,
   };
 
   const fiche = ficheId ? commandes.find((c) => c.id === ficheId) : null;
 
   return (
     <EspaceContext.Provider value={ctx}>
-      <div className="ej">
+      <div className={gerant ? "ej gerant" : "ej"} data-onglet={onglet}>
         {estDemo && (
           <div className="ej-demo">
             MODE DÉMO — rien n'est enregistré dans la vraie base ·{" "}
@@ -192,11 +257,13 @@ export default function EspaceEmploye(props) {
           </div>
         )}
 
-        {onglet === "accueil" && <Accueil onDeconnexion={onDeconnexion} />}
+        {onglet === "accueil" && (gerant ? <TableauDeBord /> : <Accueil onDeconnexion={onDeconnexion} />)}
         {onglet === "depot" && <Depot key={"depot"} />}
-        {onglet === "atelier" && <Atelier />}
+        {onglet === "atelier" && <Atelier etapeInitiale={cible.etape} key={"atelier" + (cible.etape ? cible.n : "")} />}
         {onglet === "remise" && <Remise commandeInitiale={remiseId} key={"remise" + (remiseId || "")} />}
-        {onglet === "caisse" && <Caisse />}
+        {onglet === "caisse" && !gerant && <Caisse />}
+        {onglet === "argent" && gerant && <Argent key={"argent" + (cible.n || "")} />}
+        {onglet === "gestion" && gerant && <Gestion key={"gestion" + (cible.n || "")} />}
 
         {fiche && <FicheCommande c={fiche} onFermer={() => setFicheId(null)} />}
         {guide && <Guide onFermer={() => setGuide(false)} />}
@@ -207,13 +274,19 @@ export default function EspaceEmploye(props) {
         )}
 
         <nav className="ej-nav" aria-label="Menu principal">
-          {ONGLETS.map((o) => (
+          {gerant && (
+            <div className="ej-nav-marque" aria-hidden="true">
+              JOKER <span>Gérant</span>
+            </div>
+          )}
+          {onglets.map((o) => (
             <button type="button" key={o.id} className={onglet === o.id ? "on" : ""} onClick={() => aller(o.id)} aria-current={onglet === o.id ? "page" : undefined}>
               <span className="ico" aria-hidden="true">
                 {o.icone}
               </span>
               {o.label}
-              {o.id === "accueil" && taches.length > 0 && <span className="pastille">{taches.length}</span>}
+              {o.id === "accueil" && !gerant && taches.length > 0 && <span className="pastille">{taches.length}</span>}
+              {o.id === "accueil" && gerant && alertes.length > 0 && <span className="pastille">{alertes.length}</span>}
               {o.id === "remise" && nbPrets > 0 && <span className="pastille" style={{ background: "#0e8f47" }}>{nbPrets}</span>}
             </button>
           ))}

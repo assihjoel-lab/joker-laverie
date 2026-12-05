@@ -6,9 +6,9 @@ import { ETAPES_ATELIER, etapeDe, etapeSuivante, infoEtape } from "../metier/eta
 import { ouvrirWhatsApp, messagePret } from "../metier/messages";
 import { chiffres } from "../metier/format";
 
-export default function Atelier() {
+export default function Atelier({ etapeInitiale }) {
   const { commandes, actions, ouvrirFiche, aller } = useEspace();
-  const [onglet, setOnglet] = useState("recu");
+  const [onglet, setOnglet] = useState(ETAPES_ATELIER.some((e) => e.id === etapeInitiale) ? etapeInitiale : "recu");
   const [recherche, setRecherche] = useState("");
   const [pourPret, setPourPret] = useState(null);
 

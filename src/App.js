@@ -5,6 +5,7 @@ import { useFireCollection, useFireDoc, useRole } from "./hooks";
 import { DEMO, CONNEXION_COMPTOIR } from "./data/mode";
 import { prochainNumeroTicket } from "./metier/tickets";
 import EspaceEmploye from "./employe/EspaceEmploye";
+import { GERANT } from "./metier/gestion";
 
 // Le mode hors-ligne (cache IndexedDB) est réglé dans src/firebase.js
 // (persistentLocalCache) : l'app continue de marcher sans internet.
@@ -3418,8 +3419,8 @@ function ClientsDB({ commandes, clients: clientsDB, upsertClient, upsertCmd, set
 
 // ─── GÉRANT DASHBOARD ─────────────────────────────────────
 
-function GerantDashboard({ commandes,setCommandes,upsertCmd,removeCmd,upsertClient,removeClient,friperie,setFriperie,tarifs,setTarifs,rewards,setRewards,livreurs,setLivreurs,gerantPin,setGerantPin,adminPw,setAdminPw,clients,setClients,paiementConfig,savePaiementConfig,statutLaverie,saveStatutLaverie,depenses,upsertDepense,removeDepense,objectifJour,saveObjectifJour,promos,setPromos,clotures,upsertCloture,cloturesMensuelles,upsertClotureMensuelle,ventesFriperie,upsertVenteFriperie,employes,upsertEmploye,removeEmploye,journal,upsertJournal,produits,upsertProduit,removeProduit,stockMvts,upsertStockMvt,employeInitial,onLogout}){
-  const [tab,setTab]=useState("home");
+function GerantDashboard({ commandes,setCommandes,upsertCmd,removeCmd,upsertClient,removeClient,friperie,setFriperie,tarifs,setTarifs,rewards,setRewards,livreurs,setLivreurs,gerantPin,setGerantPin,adminPw,setAdminPw,clients,setClients,paiementConfig,savePaiementConfig,statutLaverie,saveStatutLaverie,depenses,upsertDepense,removeDepense,objectifJour,saveObjectifJour,promos,setPromos,clotures,upsertCloture,cloturesMensuelles,upsertClotureMensuelle,ventesFriperie,upsertVenteFriperie,employes,upsertEmploye,removeEmploye,journal,upsertJournal,produits,upsertProduit,removeProduit,stockMvts,upsertStockMvt,employeInitial,onLogout,ongletInitial}){
+  const [tab,setTab]=useState(ongletInitial||"home");
   const [employeActif, setEmployeActif] = useState(employeInitial||null);
 useEffect(()=>{
     if(employeActif && tab==="plus") setTab("home");
@@ -4921,9 +4922,11 @@ export default function App(){
   const [stockMvts,      upsertStockMvt,     _rmStockMvt,   stockReady]= useFireCollection("stockMvts", []);
   const [showLogin,       setShowLogin]       = useState(false);
   const [employeActifApp, setEmployeActifApp] = useState(null);
+  // Gérant : rubrique de l'ancien tableau de bord ouverte (null = nouveau côté gérant).
+  const [ancienEcran,     setAncienEcran]     = useState(null);
   // Changement de compte (connexion, déconnexion) : on repart de l'écran d'accueil du compte.
   const uidConnecte = user?.uid || null;
-  useEffect(()=>{ setShowLogin(false); setEmployeActifApp(null); },[uidConnecte]);
+  useEffect(()=>{ setShowLogin(false); setEmployeActifApp(null); setAncienEcran(null); },[uidConnecte]);
  const allReady = cmdReady&&fripReady&&livReady&&cliReady&&tarReady&&rewReady&&pinReady&&pwReady&&pmtReady&&promoReady&&statReady&&objReady&&depReady&&clotReady&&clotMensReady&&vfReady&&empReady&&jourReady&&prodReady&&stockReady;
 
   function setCommandes(fn){
@@ -5017,9 +5020,38 @@ export default function App(){
   // ── Gérant ──
   if(!allReady) return ecranAttente("Chargement...");
 
+  // Nouveau côté gérant : les écrans du comptoir + tableau de bord, argent et gestion.
+  // L'ancien tableau de bord reste ouvrable depuis Gestion pendant la transition.
+  if(!ancienEcran) return (
+    <EspaceEmploye
+      gerant
+      employe={GERANT}
+      commandes={commandes} upsertCmd={upsertCmd} removeCmd={removeCmd}
+      clients={clients} upsertClient={upsertClient}
+      tarifs={tarifs} saveTarifs={saveTarifs} promos={promos} rewards={rewards}
+      livreurs={livreurs} upsertLivreur={upsertLivreur} removeLivreur={removeLivreur}
+      paiementConfig={paiementConfig} savePaiementConfig={savePaiementConfig}
+      statutLaverie={statutLaverie} saveStatutLaverie={saveStatutLaverie}
+      objectifJour={objectifJour} saveObjectifJour={saveObjectifJour}
+      depenses={depenses} upsertDepense={upsertDepense} removeDepense={removeDepense}
+      clotures={clotures} upsertCloture={upsertCloture}
+      cloturesMensuelles={cloturesMensuelles} upsertClotureMensuelle={upsertClotureMensuelle}
+      employes={employes} upsertEmploye={upsertEmploye} removeEmploye={removeEmploye}
+      journal={journal} upsertJournal={upsertJournal}
+      produits={produits}
+      onAncienEcran={(t)=>{ setAncienEcran(t||"home"); window.scrollTo(0,0); }}
+      onDeconnexion={handleLogout}
+    />
+  );
+
   return (
     <div style={{minHeight:"100vh",background:DARK,fontFamily:"'DM Sans',sans-serif",color:"#F8FAFF",maxWidth:420,margin:"0 auto"}}>
+      <button type="button" onClick={()=>{ setAncienEcran(null); window.scrollTo(0,0); }}
+        style={{display:"block",width:"100%",position:"sticky",top:0,zIndex:10000,background:"#1A3EBD",color:"#fff",border:"none",padding:"12px 16px",fontWeight:700,fontSize:15,cursor:"pointer",textAlign:"left",boxShadow:"0 2px 8px rgba(0,0,0,.4)"}}>
+        ← Revenir au nouveau côté gérant
+      </button>
       <GerantDashboard
+        ongletInitial={ancienEcran}
         commandes={commandes} setCommandes={setCommandes} upsertCmd={upsertCmd} removeCmd={removeCmd}
         upsertClient={upsertClient} clients={clients} setClients={setClients} removeClient={removeClient}
         friperie={friperie} setFriperie={setFriperie}

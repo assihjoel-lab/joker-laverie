@@ -1,10 +1,11 @@
 // Données d'exemple pour le mode démo (inventées). Les dates sont calculées
 // par rapport au moment où la démo est ouverte pour la première fois.
 import { construireCommande, clientApresDepot } from "../metier/commandes";
-import { allerA } from "../metier/etapes";
-import { ajouterPaiement } from "../metier/paiements";
-import { dateCourte, jourISO } from "../metier/format";
+import { allerA, infoEtape } from "../metier/etapes";
+import { ajouterPaiement, encaissementsDuJour, totauxParMode, depensesDuJour, calculerCloture } from "../metier/paiements";
+import { dateCourte, jourISO, dateDeJourISO } from "../metier/format";
 import { codeClient } from "../metier/calculs";
+import { labelMode } from "../metier/constantes";
 
 const TARIFS = [
   { id: 1, label: "Lavage + séchage + pliage", prix: 800, type: "kg" },
@@ -114,6 +115,38 @@ export function donneesDemo(maintenant) {
     clients[cli.id].points = CLIENTS.find((x) => x.nom === nom).points;
   }
 
+  // ── Un mois d'historique (commandes déjà rendues et payées), pour l'Argent et le graphique. ──
+  let graine = 7;
+  const hasard = () => {
+    graine = (graine * 16807) % 2147483647;
+    return (graine - 1) / 2147483646;
+  };
+  const debutDuJour = (joursAvant) => {
+    const d = new Date(now);
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - joursAvant);
+    return d.getTime();
+  };
+  const MODES = ["cash", "cash", "cash", "flooz", "flooz", "tmoney"];
+  for (let jAvant = 34; jAvant >= 2; jAvant--) {
+    const nb = 2 + Math.floor(hasard() * 3);
+    for (let k = 0; k < nb; k++) {
+      const creee = debutDuJour(jAvant) + (8 + hasard() * 9) * H;
+      const cli = CLIENTS[Math.floor(hasard() * CLIENTS.length)];
+      const lignes = hasard() < 0.7 ? [ligne(hasard() < 0.5 ? 1 : 2, 2 + Math.round(hasard() * 10) / 2)] : [ligne(4, 2 + Math.floor(hasard() * 5)), ligne(3, 1 + Math.round(hasard() * 4) / 2)];
+      commande({
+        nom: cli.nom,
+        lignes,
+        nbPieces: 4 + Math.floor(hasard() * 12),
+        il: (now - creee) / H,
+        paiement: { type: "maintenant", mode: MODES[Math.floor(hasard() * MODES.length)] },
+        employe: k % 2 === 0 ? SARA : KOSSI,
+        etapes: [{ etape: "lavage" }, { etape: "sechage" }, { etape: "repassage" }, { etape: "pret", extra: { emplacement: "Étagère A" } }, { etape: "remis" }],
+        extra: { remisLe: creee + 7.5 * H, remisPar: k % 2 === 0 ? "Sara" : "Kossi" },
+      });
+    }
+  }
+
   // Remise hier (payée hier).
   commande({
     nom: "Komi Agbeko",
@@ -181,6 +214,21 @@ export function donneesDemo(maintenant) {
     livraison: "les-deux",
     adresse: "Baguida, route d'Aného",
   });
+  // Rendu ce matin SANS paiement (le gérant doit le voir).
+  commande({
+    nom: "Edem Kpodar",
+    lignes: [ligne(4, 5)],
+    nbPieces: 5,
+    il: 28,
+    delai: "demain",
+    employe: KOSSI,
+    etapes: [{ etape: "lavage" }, { etape: "sechage" }, { etape: "repassage" }, { etape: "pret", extra: { emplacement: "Casier 1" } }],
+    extra: {},
+  });
+  {
+    const c = commandes["JK-" + String(n).padStart(3, "0")];
+    commandes[c.id] = allerA(c, "remis", "Kossi", { remisLe: now - 2 * H, remisPar: "Kossi", remiseSansPaiement: "Le client paiera demain matin" }, now - 2 * H);
+  }
   // Tout juste reçu.
   commande({
     nom: "Yawa Dossou",
@@ -192,6 +240,80 @@ export function donneesDemo(maintenant) {
   });
 
   const jour = jourISO(maintenant);
+
+  // ── Dépenses des jours passés ──
+  const depenses = {
+    dep_demo1: { id: "dep_demo1", libelle: "Savon de Marseille", montant: 1500, categorie: "Fournitures", date: dateCourte(maintenant), dateISO: jour, ts: now - 3 * H, employeNom: "Sara" },
+  };
+  for (let jAvant = 33; jAvant >= 1; jAvant--) {
+    const ts = debutDuJour(jAvant) + 12 * H;
+    const d = new Date(ts);
+    let dep = null;
+    if (jAvant === 10) dep = { libelle: "Facture d'électricité", montant: 8000, categorie: "Eau/Électricité" };
+    else if (jAvant === 20) dep = { libelle: "Transport marché", montant: 2000, categorie: "Transport" };
+    else if (jAvant % 3 === 0) dep = { libelle: "Lessive en poudre", montant: 1500, categorie: "Fournitures" };
+    if (dep) depenses["dep_h" + jAvant] = { id: "dep_h" + jAvant, ...dep, date: dateCourte(d), dateISO: jourISO(d), ts, employeNom: jAvant % 2 ? "Sara" : "Kossi" };
+  }
+
+  // ── Clôtures des jours passés (hier : il manque 500 F ; il y a 3 jours : oubliée) ──
+  const listeCmd = Object.values(commandes);
+  const clotures = {};
+  for (let jAvant = 34; jAvant >= 1; jAvant--) {
+    if (jAvant === 3) continue;
+    const j = jourISO(new Date(debutDuJour(jAvant)));
+    const enc = encaissementsDuJour(listeCmd, j);
+    if (enc.length === 0) continue;
+    const totaux = totauxParMode(enc);
+    const totalDeps = depensesDuJour(Object.values(depenses), j).reduce((t, d) => t + d.montant, 0);
+    const ecart = jAvant === 1 ? -500 : 0;
+    const r = calculerCloture({ totaux, totalDepenses: totalDeps, especesComptees: totaux.cash - totalDeps + ecart });
+    const qui = jAvant % 2 ? SARA : KOSSI;
+    const createdAt = Math.min(debutDuJour(jAvant) + 19.7 * H, now - H);
+    clotures["clo_" + j] = {
+      id: "clo_" + j,
+      dateISO: j,
+      date: dateCourte(dateDeJourISO(j)),
+      encaisse: totaux.total,
+      montantCompte: r.montantCompte,
+      note: jAvant === 1 ? "Il manque 500 F, je ne sais pas où." : "",
+      createdAt,
+      especes: totaux.cash,
+      flooz: totaux.flooz,
+      tmoney: totaux.tmoney,
+      depenses: totalDeps,
+      especesAttendues: r.especesAttendues,
+      especesComptees: r.especesComptees,
+      ecart: r.ecart,
+      nbPaiements: enc.length,
+      employeId: qui.id,
+      employeNom: qui.nom,
+    };
+  }
+
+  // ── Journal d'hier et d'aujourd'hui, d'après les commandes ──
+  const journal = {};
+  const hier = jourISO(new Date(debutDuJour(1)));
+  const recent = (ts) => ts && (jourISO(ts) === jour || jourISO(ts) === hier) && ts <= now;
+  const emp = (nom) => (nom === "Kossi" ? KOSSI : SARA);
+  let nj = 0;
+  const noter = (ts, nom, type, detail) => {
+    nj += 1;
+    const id = "j_demo_" + nj;
+    journal[id] = { id, employeId: emp(nom).id, employeNom: emp(nom).nom, type, detail, date: dateCourte(new Date(ts)), heure: new Date(ts).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), ts };
+  };
+  listeCmd.forEach((c) => {
+    if (recent(c.createdAt)) noter(c.createdAt, c.employeNom, "commande", `${c.client} · ${c.id} · ${c.total.toLocaleString("fr-FR")} F`);
+    (c.paiements || []).forEach((p) => recent(p.ts) && noter(p.ts, p.par, "paiement", `${c.client} · ${c.id} · ${p.montant.toLocaleString("fr-FR")} F · ${labelMode(p.mode)}`));
+    (c.etapes || []).forEach((e) => {
+      if (e.etape === "recu" || !recent(e.ts)) return;
+      const sans = e.etape === "remis" && c.remiseSansPaiement ? " SANS PAIEMENT : " + c.remiseSansPaiement : "";
+      noter(e.ts, e.par, "statut", `${c.client} · ${c.id} → ${infoEtape(e.etape).label}${sans}`);
+    });
+  });
+  Object.values(clotures).forEach((k) => {
+    if (recent(k.createdAt)) noter(k.createdAt, k.employeNom, "cloture", `Caisse clôturée · espèces ${k.especesComptees.toLocaleString("fr-FR")} F · écart ${k.ecart.toLocaleString("fr-FR")} F`);
+  });
+
   return {
     config: {
       tarifs: { value: TARIFS },
@@ -214,16 +336,17 @@ export function donneesDemo(maintenant) {
     },
     clients,
     commandes,
-    depenses: {
-      dep_demo1: { id: "dep_demo1", libelle: "Savon de Marseille", montant: 1500, categorie: "Fournitures", date: dateCourte(maintenant), dateISO: jour, ts: now - 3 * H, employeNom: "Sara" },
-    },
+    depenses,
     promos: {},
     friperie: {},
-    clotures: {},
+    clotures,
     cloturesMensuelles: {},
     ventesFriperie: {},
-    journal: {},
-    produits: {},
+    journal,
+    produits: {
+      prod_lessive: { id: "prod_lessive", nom: "Lessive en poudre", categorie: "Lessive", unite: "kg", stock: 1.5, seuil: 2, emoji: "🧴", prix: 1200 },
+      prod_javel: { id: "prod_javel", nom: "Eau de javel", categorie: "Entretien", unite: "L", stock: 8, seuil: 3, emoji: "🧪", prix: 500 },
+    },
     stockMvts: {},
   };
 }
