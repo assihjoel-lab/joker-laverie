@@ -91,7 +91,9 @@ Va sur <https://console.firebase.google.com>, puis ouvre le projet **joker-laver
 
 ## 4. Étape 1 — fermer les codes, l'argent et les réglages
 
-**Ce qui a changé dans l'appli joker-laverie** (fait sur la branche `refonte-employe`, testé en démo, pas encore publié) :
+**Ce qui a changé dans l'appli joker-laverie** (fait et testé en démo, publié mais **éteint**) :
+
+> **Interrupteur.** Tout ce qui suit dépend de `CONNEXION_COMPTOIR` dans [`src/data/mode.js`](src/data/mode.js). Il vaut `false` : l'appli publiée garde l'accès d'avant (nom + PIN, et tout compte connecté arrive côté gérant). On le passe à `true` au point 4 ci-dessous, une fois le compte comptoir et les rôles créés.
 
 - **Au premier lancement, un écran « Connexion ».**
   - Sur le téléphone de la boutique, on y entre le compte comptoir **une seule fois**, en laissant cochée la case « Rester connecté sur ce téléphone ». Le téléphone reste ensuite connecté, même après un redémarrage.
@@ -109,7 +111,7 @@ Va sur <https://console.firebase.google.com>, puis ouvre le projet **joker-laver
 3. **Crée la collection `roles`.** Va dans **Firestore Database → Données → Commencer une collection**, avec l'ID `roles`.
    - Pour ton compte : un document dont l'**ID** est ton UID, avec un champ `role` (type string) qui vaut `gerant`.
    - Pour le comptoir : un document dont l'ID est son UID, avec `role` = `comptoir`.
-4. **Publie la nouvelle version de l'appli**, après l'avoir testée en démo. ⚠️ Fais les points 1 à 3 **avant**. Sinon, dès la publication, tout le monde tombe sur « Ce compte n'a pas encore d'accès », toi compris (l'écran affiche alors ton UID, pour réparer tout de suite). Et tant que le téléphone de la boutique n'est pas connecté (point 5), les employés ne peuvent pas travailler : prévois ce point juste après la publication.
+4. **Allume l'interrupteur et publie l'appli** : `CONNEXION_COMPTOIR = true` dans `src/data/mode.js`, test en démo, puis publication. ⚠️ Fais les points 1 à 3 **avant**. Sinon, dès la publication, tout le monde tombe sur « Ce compte n'a pas encore d'accès », toi compris (l'écran affiche alors ton UID, pour réparer tout de suite). Et tant que le téléphone de la boutique n'est pas connecté (point 5), les employés ne peuvent pas travailler : prévois ce point juste après la publication.
 5. **Sur le téléphone de la boutique**, connecte-toi une fois avec le compte comptoir, case « Rester connecté » cochée.
 6. **Publie les règles.** Va dans **Firestore Database → Règles**, remplace tout par le contenu de [`firebase/firestore.rules`](firebase/firestore.rules), puis clique sur **Publier**.
 7. **Vérifie que tout marche :**

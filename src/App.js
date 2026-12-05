@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { surChangementAuth, connexion, deconnexion } from "./data/auth";
 import { useFireCollection, useFireDoc, useRole } from "./hooks";
-import { DEMO } from "./data/mode";
+import { DEMO, CONNEXION_COMPTOIR } from "./data/mode";
 import { prochainNumeroTicket } from "./metier/tickets";
 import EspaceEmploye from "./employe/EspaceEmploye";
 
@@ -4409,7 +4409,7 @@ function LoginScreen({ onBack, titre="Connexion gérant", aide, resterParDefaut=
         <div style={{background:CARD,borderRadius:24,padding:24,border:`1px solid ${BDR}`}}>
           <p style={{fontWeight:700,fontSize:16,marginBottom:aide?8:20,textAlign:"center"}}>{titre}</p>
           {aide&&<p style={{color:"#8892B0",fontSize:13,lineHeight:1.5,marginBottom:20,textAlign:"center"}}>{aide}</p>}
-          {DEMO&&<p style={{color:"#FFB800",fontSize:12,lineHeight:1.5,marginBottom:16,textAlign:"center"}}>Démo : <b>comptoir@demo</b> (téléphone de la boutique) ou <b>gerant@demo</b>, mot de passe <b>demo</b>.</p>}
+          {DEMO&&<p style={{color:"#FFB800",fontSize:12,lineHeight:1.5,marginBottom:16,textAlign:"center"}}>{CONNEXION_COMPTOIR?<>Démo : <b>comptoir@demo</b> (téléphone de la boutique) ou <b>gerant@demo</b>, mot de passe <b>demo</b>.</>:<>Démo : <b>gerant@demo</b>, mot de passe <b>demo</b>.</>}</p>}
 
           <div style={{marginBottom:14}}>
             <label style={{fontSize:11,color:"#8892B0",letterSpacing:1,textTransform:"uppercase",display:"block",marginBottom:6}}>Email</label>
@@ -4428,10 +4428,10 @@ function LoginScreen({ onBack, titre="Connexion gérant", aide, resterParDefaut=
             </div>
           </div>
 
-          <label style={{display:"flex",alignItems:"flex-start",gap:10,marginBottom:18,cursor:"pointer",color:"#C8D0E7",fontSize:13,lineHeight:1.4}}>
+          {CONNEXION_COMPTOIR&&<label style={{display:"flex",alignItems:"flex-start",gap:10,marginBottom:18,cursor:"pointer",color:"#C8D0E7",fontSize:13,lineHeight:1.4}}>
             <input type="checkbox" checked={rester} onChange={e=>setRester(e.target.checked)} style={{width:20,height:20,marginTop:1,flexShrink:0}} />
             <span>Rester connecté sur ce téléphone<br/><span style={{color:"#8892B0",fontSize:11}}>À cocher pour le téléphone de la boutique. Pas sur un téléphone partagé.</span></span>
-          </label>
+          </label>}
 
           {error&&<div style={{background:"#3B0D0D",borderRadius:12,padding:"10px 14px",marginBottom:14,border:"1px solid #FF444440"}}><p style={{color:"#FF6B6B",fontSize:13,fontWeight:600}}>❌ {error}</p></div>}
 
@@ -4876,7 +4876,7 @@ export default function App(){
     return ()=>unsub();
   },[]);
   // Rôle du compte connecté (collection "roles") : gérant, comptoir, ou aucun accès.
-  const role = useRole();
+  const role = useRole(CONNEXION_COMPTOIR);
 
   async function handleLogout(){
     await deconnexion();
@@ -4965,28 +4965,12 @@ export default function App(){
 
   if(!authReady) return ecranAttente("Vérification...");
 
-  // Personne n'est connecté : le téléphone de la boutique se connecte une fois avec
-  // le compte « comptoir », le gérant avec son propre compte (voir SECURITE.md).
-  if(!user) return (
-    <LoginScreen
-      titre="Connexion"
-      aide="Téléphone de la boutique : connecte le compte comptoir une seule fois, ensuite chaque employé choisit son nom. Gérant : ton compte habituel."
-      resterParDefaut
-    />
-  );
-
-  if(!role.pret) return ecranAttente("Vérification du compte...");
-
-  if(role.role!=="gerant" && role.role!=="comptoir") return (
-    <SansAcces email={user.email} uid={user.uid} onDeconnexion={handleLogout} />
-  );
-
-  // ── Téléphone de la boutique (compte comptoir) : choix de l'employé + PIN, puis espace employé ──
-  if(role.role==="comptoir"){
+  // Comptoir : choix de l'employé + PIN, puis espace employé.
+  function ecransComptoir(){
     if(showLogin) return (
       <LoginScreen
         onBack={()=>setShowLogin(false)}
-        aide="Après ta déconnexion, il faudra reconnecter le compte comptoir sur ce téléphone."
+        aide={CONNEXION_COMPTOIR?"Après ta déconnexion, il faudra reconnecter le compte comptoir sur ce téléphone.":undefined}
       />
     );
     if(!allReady) return ecranAttente("Chargement...");
@@ -5007,6 +4991,27 @@ export default function App(){
         onDeconnexion={()=>setEmployeActifApp(null)}
       />
     );
+  }
+
+  if(!CONNEXION_COMPTOIR){
+    // Accès comme avant : les employés entrent sans compte (nom + PIN),
+    // tout compte connecté arrive sur le tableau de bord gérant.
+    if(!user) return ecransComptoir();
+  } else {
+    // Connexion par rôle (SECURITE.md, étape 1) : le téléphone de la boutique se connecte
+    // une fois avec le compte « comptoir », le gérant avec son propre compte.
+    if(!user) return (
+      <LoginScreen
+        titre="Connexion"
+        aide="Téléphone de la boutique : connecte le compte comptoir une seule fois, ensuite chaque employé choisit son nom. Gérant : ton compte habituel."
+        resterParDefaut
+      />
+    );
+    if(!role.pret) return ecranAttente("Vérification du compte...");
+    if(role.role!=="gerant" && role.role!=="comptoir") return (
+      <SansAcces email={user.email} uid={user.uid} onDeconnexion={handleLogout} />
+    );
+    if(role.role==="comptoir") return ecransComptoir();
   }
 
   // ── Gérant ──

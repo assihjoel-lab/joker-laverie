@@ -98,12 +98,13 @@ export function useFireDoc(colName, docId, initVal) {
 
 // Rôle du compte connecté, lu dans roles/{uid} : "gerant", "comptoir", ou null (aucun droit).
 // Les rôles se donnent à la main dans la console Firebase (voir SECURITE.md).
-export function useRole() {
+// actif = false : rien n'est lu (connexion par rôle pas encore activée).
+export function useRole(actif = true) {
   const uid = useUidCourant();
   const [etat, setEtat] = useState({ uid: undefined, role: null });
 
   useEffect(() => {
-    if (!uid) return undefined;
+    if (!actif || !uid) return undefined;
     const unsub = ecouterDoc(
       "roles",
       uid,
@@ -114,7 +115,7 @@ export function useRole() {
       }
     );
     return () => unsub();
-  }, [uid]);
+  }, [uid, actif]);
 
   // Tant que le rôle lu ne correspond pas au compte actuel, il n'est pas encore connu.
   const pret = !!uid && etat.uid === uid;
