@@ -1,0 +1,11 @@
+// Sauvegarde des règles en place dans la console le 2026-12-05, avant l'étape 1.
+// En cas de problème : recoller ce texte dans Firestore Database → Règles → Publier.
+// (Ces règles laissent la base ouverte à tout le monde.)
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}
