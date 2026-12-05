@@ -91,9 +91,11 @@ Va sur <https://console.firebase.google.com>, puis ouvre le projet **joker-laver
 
 ## 4. Étape 1 — fermer les codes, l'argent et les réglages
 
-**Ce qui a changé dans l'appli joker-laverie** (fait et testé en démo, publié mais **éteint**) :
+> ✅ **Étape 1 faite le 5 décembre 2026.** Le compte `comptoir@joker.local` et les rôles existent, l'appli est publiée avec la connexion comptoir, le téléphone de la boutique est connecté, et les règles de [`firebase/firestore.rules`](firebase/firestore.rules) sont publiées. Les anciennes règles (base ouverte à tous) sont gardées dans [`firebase/firestore.avant-2026-12-05.rules`](firebase/firestore.avant-2026-12-05.rules).
 
-> **Interrupteur.** Tout ce qui suit dépend de `CONNEXION_COMPTOIR` dans [`src/data/mode.js`](src/data/mode.js). Il vaut `false` : l'appli publiée garde l'accès d'avant (nom + PIN, et tout compte connecté arrive côté gérant). On le passe à `true` au point 4 ci-dessous, une fois le compte comptoir et les rôles créés.
+**Ce qui a changé dans l'appli joker-laverie** :
+
+> **Interrupteur.** Tout ce qui suit dépend de `CONNEXION_COMPTOIR` dans [`src/data/mode.js`](src/data/mode.js), qui vaut maintenant `true`. Avec `false`, l'appli reprend l'accès d'avant (nom + PIN, et tout compte connecté arrive côté gérant).
 
 - **Au premier lancement, un écran « Connexion ».**
   - Sur le téléphone de la boutique, on y entre le compte comptoir **une seule fois**, en laissant cochée la case « Rester connecté sur ce téléphone ». Le téléphone reste ensuite connecté, même après un redémarrage.
