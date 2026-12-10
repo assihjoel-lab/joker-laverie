@@ -11,7 +11,7 @@ export function remarquesDe(c) {
     (l.remarques || []).forEach((x) => r.push(`${labelRemarque(x)} (${l.label})`));
     if (l.note) r.push(l.note);
   });
-  if (c.note) r.push(c.note);
+  if (typeof c.note === "string" && c.note) r.push(c.note); // une note en nombre est l'avis du client
   return r;
 }
 

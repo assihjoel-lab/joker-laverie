@@ -212,6 +212,18 @@ export default function FicheCommande({ c, onFermer }) {
         </Section>
       )}
 
+      {typeof c.note === "number" && (
+        <Section titre="Avis du client">
+          <Carte className={c.note <= 2 ? "alerte" : c.note === 3 ? "attention" : "ok"}>
+            <p className="ej-avis-etoiles" aria-label={`${c.note} sur 5`}>
+              {"★".repeat(c.note)}
+              {"☆".repeat(Math.max(0, 5 - c.note))}
+            </p>
+            {c.commentaire && <p style={{ marginTop: 6, fontStyle: "italic" }}>« {c.commentaire} »</p>}
+          </Carte>
+        </Section>
+      )}
+
       <Section titre="Ticket">
         <div className="ej-rangee">
           <Bouton variante="secondaire" petit onClick={() => imprimerTicket(c, "58mm")}>

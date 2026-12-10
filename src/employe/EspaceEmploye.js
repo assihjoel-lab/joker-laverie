@@ -21,6 +21,8 @@ import { ajouterPaiement, majEtatPaiement, paiementsDe } from "../metier/paiemen
 import { recalculer } from "../metier/calculs";
 import { clientDeCommande, clientApresChangement, appliquerCadeau, tachesAFaire } from "../metier/commandes";
 import { commandeModifiee, paiementRetire, clientApresSuppression, alertesGerant } from "../metier/gestion";
+import { pointsAjustes, nouvelleFiche } from "../metier/clientele";
+import { mouvementStock as calculerMouvement } from "../metier/stock";
 import { ouvrirWhatsApp, messageRelance, messageLivreur } from "../metier/messages";
 import { fmt, dateCourte, heure } from "../metier/format";
 import { labelMode, TARIFS_INIT } from "../metier/constantes";
@@ -208,6 +210,25 @@ export default function EspaceEmploye(props) {
       journal("cadeau", `${c.client} · ${c.id} · ${r.label} (−${r.pts} pts)`);
       notifier(`🎁 ${r.label} offert à ${c.client}`);
       return cmd;
+    },
+    // Points ajoutés ou retirés à la main par le gérant (entrée de listeClients).
+    ajusterPoints(entree, delta, raison) {
+      const fiche = entree.fiche || nouvelleFiche(entree, dateCourte());
+      const maj = pointsAjustes(fiche, delta, raison, dateCourte());
+      const reel = maj.points - (fiche.points || 0);
+      upsertClient(maj).catch(erreur);
+      journal("points", `${entree.nom} · ${reel > 0 ? "+" : ""}${reel} pts · ${raison} · solde ${maj.points} pts`);
+      notifier(`🏅 ${entree.nom} : ${maj.points} points`);
+      return maj;
+    },
+    // Entrée ou sortie de stock (lessive, sacs…).
+    mouvementStock(produit, type, qte, note) {
+      const { produit: maj, mvt } = calculerMouvement(produit, { type, qte, note }, par);
+      props.upsertProduit(maj).catch(erreur);
+      props.upsertStockMvt(mvt).catch(erreur);
+      journal("stock", `${produit.nom} · ${type === "entree" ? "+" : "−"}${fmt(mvt.qte)} ${produit.unite || ""} · reste ${fmt(maj.stock)}${mvt.note ? " · " + mvt.note : ""}`);
+      notifier(`${type === "entree" ? "📥" : "📤"} ${produit.nom} : ${fmt(maj.stock)} ${produit.unite || ""}`);
+      return maj;
     },
   };
 

@@ -13,7 +13,9 @@ export default function ModifierCommande({ c, onFermer }) {
   const { tarifs, actions } = useEspace();
   const [client, setClient] = useState(c.client || "");
   const [tel, setTel] = useState(c.tel || "");
-  const [note, setNote] = useState(c.note || "");
+  // Une note en nombre est l'avis laissé par le client (1 à 5) : on n'y touche pas.
+  const avisClient = typeof c.note === "number";
+  const [note, setNote] = useState(avisClient ? undefined : c.note || "");
   const [lignes, setLignes] = useState(() =>
     lignesDe(c).map((l) => ({ ...l, type: l.type || "kg", poids: String(l.poids ?? ""), qte: String(l.qte ?? 1), prix: String(l.prix ?? 0) }))
   );
@@ -127,12 +129,12 @@ export default function ModifierCommande({ c, onFermer }) {
         )}
       </Section>
 
-      <Section titre="Remise et note">
+      <Section titre={avisClient ? "Remise" : "Remise et note"}>
         <div className="ej-champ">
           <label>Remise (%)</label>
           <Compteur pas={5} min={0} label="Remise en pourcentage" valeur={remisePct} onChange={(v) => setRemisePct(String(Math.min(100, parseInt(v, 10) || 0)))} />
         </div>
-        <Champ label="Note pour l'atelier" multiligne value={note} onChange={(e) => setNote(e.target.value)} />
+        {!avisClient && <Champ label="Note pour l'atelier" multiligne value={note} onChange={(e) => setNote(e.target.value)} />}
       </Section>
 
       <Carte className="attention">

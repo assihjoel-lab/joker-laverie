@@ -112,6 +112,48 @@ export function messageMerci(c, pointsClient) {
     .join("\n");
 }
 
+// Reçu renvoyé par le gérant depuis Factures.
+export function messageFacture(c) {
+  const frais = c.livraison ? c.livraisonFrais || c.fraisLiv || 0 : 0;
+  return [
+    `🃏 *${BOUTIQUE.nom}*`,
+    `📍 ${BOUTIQUE.adresse}`,
+    ``,
+    `🧾 *Reçu — ticket ${c.id}*`,
+    `📅 ${c.date}`,
+    `👤 ${c.client}`,
+    c.codeClient ? `🔑 Code client : ${c.codeClient}` : null,
+    ``,
+    detailArticles(c),
+    frais ? `🛵 Livraison : +${fmt(frais)} F` : null,
+    c.remise ? `🎁 Remise : ${c.remise} % (incluse)` : null,
+    ``,
+    `💰 *Total : ${fmt(c.total)} FCFA*`,
+    lignePaiement(c),
+    c.points ? `🏅 Points gagnés : +${c.points}` : null,
+    ``,
+    `Merci de votre confiance ! 🙏`,
+  ]
+    .filter((l) => l !== null)
+    .join("\n");
+}
+
+// Petit mot pour un client qui n'est pas revenu depuis longtemps.
+export function messageRetour(nom, points) {
+  return [
+    `🃏 *${BOUTIQUE.nom}*`,
+    ``,
+    `Bonjour ${nom}, ça fait un moment ! 😊`,
+    `Nous serions heureux de laver à nouveau votre linge.`,
+    points > 0 ? `🏅 Vous avez ${points} points de fidélité qui vous attendent.` : null,
+    ``,
+    `📍 ${BOUTIQUE.adresse}`,
+    `À très bientôt chez JOKER ! 🙏`,
+  ]
+    .filter((l) => l !== null)
+    .join("\n");
+}
+
 export function messageLivreur(c) {
   return [
     `🛵 *JOKER — Nouvelle course*`,

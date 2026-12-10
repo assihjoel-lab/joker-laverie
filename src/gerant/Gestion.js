@@ -6,34 +6,59 @@ import Journal from "./Journal";
 import Tarifs from "./Tarifs";
 import Livreurs from "./Livreurs";
 import Reglages from "./Reglages";
+import Clients from "./Clients";
+import Cadeaux from "./Cadeaux";
+import Avis from "./Avis";
+import Promotions from "./Promotions";
+import Stock from "./Stock";
+import Factures from "./Factures";
 
-const RUBRIQUES = [
-  { id: "employes", icone: "👥", label: "Employés & codes PIN", aide: "Ajouter, modifier ou retirer un employé" },
-  { id: "journal", icone: "📜", label: "Journal", aide: "Tout ce qui a été fait, par qui et quand" },
-  { id: "tarifs", icone: "🏷️", label: "Tarifs", aide: "Services et prix" },
-  { id: "livreurs", icone: "🛵", label: "Livreurs", aide: "Ajouter ou désactiver un livreur" },
-  { id: "reglages", icone: "⚙️", label: "Réglages", aide: "Flooz / T-Money, objectif, boutique fermée" },
+const GROUPES = [
+  {
+    titre: "Clients",
+    rubriques: [
+      { id: "clients", icone: "👤", label: "Clients & fidélité", aide: "Fiches, points, clients pas revenus" },
+      { id: "cadeaux", icone: "🎁", label: "Cadeaux fidélité", aide: "Ce que les points permettent d'obtenir" },
+      { id: "promotions", icone: "🏷️", label: "Promotions", aide: "Une remise pendant une période" },
+      { id: "avis", icone: "⭐", label: "Avis clients", aide: "Notes et commentaires de l'appli client" },
+    ],
+  },
+  {
+    titre: "Boutique",
+    rubriques: [
+      { id: "stock", icone: "📦", label: "Stock", aide: "Lessive, sacs… entrées, sorties, alertes" },
+      { id: "factures", icone: "🧾", label: "Factures", aide: "Retrouver, réimprimer, renvoyer un reçu" },
+      { id: "tarifs", icone: "💲", label: "Tarifs", aide: "Services et prix" },
+      { id: "livreurs", icone: "🛵", label: "Livreurs", aide: "Ajouter ou désactiver un livreur" },
+    ],
+  },
+  {
+    titre: "Équipe et réglages",
+    rubriques: [
+      { id: "employes", icone: "👥", label: "Employés & codes PIN", aide: "Ajouter, modifier ou retirer un employé" },
+      { id: "journal", icone: "📜", label: "Journal", aide: "Tout ce qui a été fait, par qui et quand" },
+      { id: "reglages", icone: "⚙️", label: "Réglages", aide: "Flooz / T-Money, objectif, boutique fermée" },
+    ],
+  },
 ];
 
-// Pas encore refaites : elles s'ouvrent dans l'ancien tableau de bord.
-const ANCIENNES = [
-  { id: "clients", icone: "👤", label: "Clients" },
-  { id: "fidelite", icone: "🏅", label: "Fidélité" },
-  { id: "recompenses", icone: "🎁", label: "Cadeaux fidélité" },
-  { id: "avisgerant", icone: "⭐", label: "Avis clients" },
-  { id: "promos", icone: "🏷️", label: "Promotions" },
-  { id: "stock", icone: "📦", label: "Stock" },
-  { id: "factures", icone: "🧾", label: "Factures" },
-];
-
-const ECRANS = { employes: Employes, journal: Journal, tarifs: Tarifs, livreurs: Livreurs, reglages: Reglages };
+const ECRANS = {
+  employes: Employes,
+  journal: Journal,
+  tarifs: Tarifs,
+  livreurs: Livreurs,
+  reglages: Reglages,
+  clients: Clients,
+  cadeaux: Cadeaux,
+  avis: Avis,
+  promotions: Promotions,
+  stock: Stock,
+  factures: Factures,
+};
 
 export default function Gestion() {
-  const { cible, onAncienEcran, onDeconnexion } = useEspace();
+  const { cible, onDeconnexion } = useEspace();
   const [rubrique, setRubrique] = useState(ECRANS[cible?.rubrique] ? cible.rubrique : null);
-
-  // Une rubrique pas encore refaite demandée depuis l'accueil (ex. stock bas).
-  const ancienne = ANCIENNES.find((a) => a.id === cible?.rubrique);
 
   if (rubrique) {
     const Ecran = ECRANS[rubrique];
@@ -51,54 +76,34 @@ export default function Gestion() {
     <>
       <Titre>Gestion</Titre>
       <div className="ej-page" style={{ paddingTop: 8 }}>
-        {ancienne && onAncienEcran && (
-          <Carte className="attention">
-            <p className="ej-gras" style={{ marginBottom: 8 }}>
-              {ancienne.icone} {ancienne.label} : cette rubrique est encore dans l'ancien tableau de bord.
-            </p>
-            <Bouton variante="secondaire" petit onClick={() => onAncienEcran(ancienne.id)}>
-              Ouvrir {ancienne.label}
-            </Bouton>
-          </Carte>
-        )}
-
-        <div className="ej-menu">
-          {RUBRIQUES.map((r) => (
-            <Carte
-              key={r.id}
-              onClick={() => {
-                setRubrique(r.id);
-                window.scrollTo(0, 0);
-              }}
-            >
-              <div className="ej-tache">
-                <span className="ico" aria-hidden="true">
-                  {r.icone}
-                </span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <p className="ej-gras">{r.label}</p>
-                  <p className="ej-petit ej-doux">{r.aide}</p>
-                </div>
-                <span className="ej-fleche" aria-hidden="true">
-                  ›
-                </span>
-              </div>
-            </Carte>
-          ))}
-        </div>
-
-        {onAncienEcran && (
-          <Section titre="Bientôt ici (ancien tableau de bord)">
-            <div className="ej-puces" style={{ marginBottom: 8 }}>
-              {ANCIENNES.map((a) => (
-                <button type="button" key={a.id} className="ej-puce" onClick={() => onAncienEcran(a.id)}>
-                  {a.icone} {a.label}
-                </button>
+        {GROUPES.map((g) => (
+          <Section key={g.titre} titre={g.titre}>
+            <div className="ej-menu">
+              {g.rubriques.map((r) => (
+                <Carte
+                  key={r.id}
+                  onClick={() => {
+                    setRubrique(r.id);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  <div className="ej-tache">
+                    <span className="ico" aria-hidden="true">
+                      {r.icone}
+                    </span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p className="ej-gras">{r.label}</p>
+                      <p className="ej-petit ej-doux">{r.aide}</p>
+                    </div>
+                    <span className="ej-fleche" aria-hidden="true">
+                      ›
+                    </span>
+                  </div>
+                </Carte>
               ))}
             </div>
-            <p className="ej-petit ej-doux">Ces rubriques s'ouvrent dans l'ancien écran, le temps de les refaire.</p>
           </Section>
-        )}
+        ))}
 
         <div style={{ marginTop: 24 }}>
           <Bouton variante="discret" onClick={onDeconnexion}>

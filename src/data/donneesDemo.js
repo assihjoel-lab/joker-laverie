@@ -31,7 +31,10 @@ const CLIENTS = [
   { nom: "Yawa Dossou", tel: "+228 90 00 00 04", points: 12 },
   { nom: "Edem Kpodar", tel: "+228 90 00 00 05", points: 0 },
   { nom: "Afi Lawson", tel: "+228 90 00 00 06", points: 75 },
+  // Ancien client, pas revenu depuis plus d'un mois (liste « Pas revenus »).
+  { nom: "Kodjo Amegah", tel: "+228 90 00 00 07", points: 60, ancien: true },
 ];
+const HABITUES = CLIENTS.filter((c) => !c.ancien);
 
 // Comptes de démo (connexion avec le mot de passe "demo") : gerant@… et comptoir@….
 // Tout autre e-mail donne un compte sans rôle, pour voir l'écran « pas d'accès ».
@@ -132,7 +135,7 @@ export function donneesDemo(maintenant) {
     const nb = 2 + Math.floor(hasard() * 3);
     for (let k = 0; k < nb; k++) {
       const creee = debutDuJour(jAvant) + (8 + hasard() * 9) * H;
-      const cli = CLIENTS[Math.floor(hasard() * CLIENTS.length)];
+      const cli = HABITUES[Math.floor(hasard() * HABITUES.length)];
       const lignes = hasard() < 0.7 ? [ligne(hasard() < 0.5 ? 1 : 2, 2 + Math.round(hasard() * 10) / 2)] : [ligne(4, 2 + Math.floor(hasard() * 5)), ligne(3, 1 + Math.round(hasard() * 4) / 2)];
       commande({
         nom: cli.nom,
@@ -146,6 +149,36 @@ export function donneesDemo(maintenant) {
       });
     }
   }
+
+  // Avis laissés dans l'appli client sur quelques commandes rendues (note en nombre + commentaire).
+  const AVIS = [
+    [5, "Très propre et bien plié, merci !"],
+    [4, ""],
+    [5, "Service rapide, je recommande."],
+    [2, "Le col de ma chemise était encore taché."],
+    [5, ""],
+    [3, "Un peu de retard mais linge impeccable."],
+    [4, "Bon accueil."],
+  ];
+  Object.values(commandes)
+    .filter((c, i) => i % 11 === 3)
+    .forEach((c, i) => {
+      const [note, commentaire] = AVIS[i % AVIS.length];
+      commandes[c.id] = { ...c, note, commentaire };
+    });
+
+  // Ancien client : deux commandes il y a 6 et 7 semaines.
+  [52, 44].forEach((jAvant) => {
+    commande({
+      nom: "Kodjo Amegah",
+      lignes: [ligne(2, 4)],
+      nbPieces: 8,
+      il: (now - (debutDuJour(jAvant) + 10 * H)) / H,
+      paiement: { type: "maintenant", mode: "cash" },
+      etapes: [{ etape: "lavage" }, { etape: "sechage" }, { etape: "repassage" }, { etape: "pret", extra: { emplacement: "Étagère A" } }, { etape: "remis" }],
+      extra: { remisLe: debutDuJour(jAvant) + 17 * H, remisPar: "Sara" },
+    });
+  });
 
   // Remise hier (payée hier).
   commande({
@@ -337,7 +370,10 @@ export function donneesDemo(maintenant) {
     clients,
     commandes,
     depenses,
-    promos: {},
+    promos: {
+      promo_fin: { id: "promo_fin", label: "Fin d'année", remise: 10, cible: "tous", dateDebut: jourISO(new Date(debutDuJour(5))), dateFin: jourISO(new Date(debutDuJour(-25))), actif: true, createdAt: dateCourte(new Date(debutDuJour(5))) },
+      promo_rentree: { id: "promo_rentree", label: "Rentrée", remise: 15, cible: "tous", dateDebut: jourISO(new Date(debutDuJour(95))), dateFin: jourISO(new Date(debutDuJour(80))), actif: true, createdAt: dateCourte(new Date(debutDuJour(95))) },
+    },
     friperie: {},
     clotures,
     cloturesMensuelles: {},
@@ -345,8 +381,22 @@ export function donneesDemo(maintenant) {
     journal,
     produits: {
       prod_lessive: { id: "prod_lessive", nom: "Lessive en poudre", categorie: "Lessive", unite: "kg", stock: 1.5, seuil: 2, emoji: "🧴", prix: 1200 },
-      prod_javel: { id: "prod_javel", nom: "Eau de javel", categorie: "Entretien", unite: "L", stock: 8, seuil: 3, emoji: "🧪", prix: 500 },
+      prod_javel: { id: "prod_javel", nom: "Eau de javel", categorie: "Produit taches", unite: "L", stock: 8, seuil: 3, emoji: "💧", prix: 500 },
+      prod_sacs: { id: "prod_sacs", nom: "Sacs plastique", categorie: "Sacs", unite: "pièce(s)", stock: 25, seuil: 20, emoji: "🛍️", prix: 25 },
     },
-    stockMvts: {},
+    stockMvts: Object.fromEntries(
+      [
+        ["prod_lessive", "Lessive en poudre", "kg", "entree", 5, 0.5, 12, "Achat au marché", "Sara"],
+        ["prod_javel", "Eau de javel", "L", "entree", 10, 0, 15, "Livraison fournisseur", "Kossi"],
+        ["prod_lessive", "Lessive en poudre", "kg", "sortie", 2, 5.5, 6, "Utilisé à l'atelier", "Kossi"],
+        ["prod_javel", "Eau de javel", "L", "sortie", 2, 10, 3, "Utilisé à l'atelier", "Sara"],
+        ["prod_lessive", "Lessive en poudre", "kg", "sortie", 2, 3.5, 1, "Utilisé à l'atelier", "Sara"],
+        ["prod_sacs", "Sacs plastique", "pièce(s)", "sortie", 15, 40, 2, "Donnés aux clients", "Kossi"],
+      ].map(([produitId, produitNom, unite, type, qte, avant, jAvant, note, qui], i) => {
+        const ts = debutDuJour(jAvant) + 11 * H;
+        const id = "mvt_demo_" + i;
+        return [id, { id, produitId, produitNom, type, qte, unite, stockAvant: avant, stockApres: type === "entree" ? avant + qte : avant - qte, note, employeNom: qui, date: dateCourte(new Date(ts)), heure: new Date(ts).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), ts }];
+      })
+    ),
   };
 }

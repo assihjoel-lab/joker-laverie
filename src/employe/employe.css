@@ -373,8 +373,9 @@
   content: "🔍";
   position: absolute;
   left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
+  /* Centrée sur le champ de saisie (toujours en bas), même quand il y a une étiquette au-dessus. */
+  bottom: 26px;
+  transform: translateY(50%);
   font-size: 18px;
 }
 

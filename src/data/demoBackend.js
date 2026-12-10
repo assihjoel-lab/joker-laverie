@@ -2,7 +2,7 @@
 // (écoute en direct, écriture, suppression), mais tout reste dans localStorage.
 import { donneesDemo, ROLES_DEMO } from "./donneesDemo";
 
-const CLE = "joker-demo-v2";
+const CLE = "joker-demo-v3"; // v3 : promotions, avis, stock (lot 2 gérant)
 let etat = charger();
 const ecouteurs = new Set();
 

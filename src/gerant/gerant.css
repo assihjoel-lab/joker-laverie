@@ -300,6 +300,53 @@
   display: none;
 }
 
+/* ── Avis clients ── */
+.ej-avis-etoiles {
+  color: #e0a100;
+  font-size: 18px;
+  letter-spacing: 1px;
+}
+.ej-avis-barre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  margin: 3px 0;
+}
+.ej-avis-barre > span:first-child {
+  min-width: 30px;
+}
+
+/* ── Stock ── */
+.ej-stock-chiffre {
+  text-align: right;
+  white-space: nowrap;
+}
+.ej-stock-chiffre b {
+  display: block;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.ej-stock-chiffre.bas b,
+.ej-stock-chiffre.vide b {
+  color: var(--rouge);
+}
+.ej-stock-chiffre.moyen b {
+  color: var(--orange);
+}
+.ej-stock-chiffre.ok b {
+  color: var(--vert);
+}
+.ej-jauge.bas span,
+.ej-jauge.vide span {
+  background: var(--rouge);
+}
+.ej-jauge.moyen span {
+  background: var(--orange);
+}
+
 /* ── Version large (ordinateur) ── */
 @media (min-width: 900px) {
   .ej.gerant {

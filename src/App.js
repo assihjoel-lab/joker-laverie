@@ -5028,7 +5028,9 @@ export default function App(){
       employe={GERANT}
       commandes={commandes} upsertCmd={upsertCmd} removeCmd={removeCmd}
       clients={clients} upsertClient={upsertClient}
-      tarifs={tarifs} saveTarifs={saveTarifs} promos={promos} rewards={rewards}
+      tarifs={tarifs} saveTarifs={saveTarifs}
+      promos={promos} upsertPromo={upsertPromo} removePromo={removePromo}
+      rewards={rewards} saveRewards={saveRewards}
       livreurs={livreurs} upsertLivreur={upsertLivreur} removeLivreur={removeLivreur}
       paiementConfig={paiementConfig} savePaiementConfig={savePaiementConfig}
       statutLaverie={statutLaverie} saveStatutLaverie={saveStatutLaverie}
@@ -5038,7 +5040,9 @@ export default function App(){
       cloturesMensuelles={cloturesMensuelles} upsertClotureMensuelle={upsertClotureMensuelle}
       employes={employes} upsertEmploye={upsertEmploye} removeEmploye={removeEmploye}
       journal={journal} upsertJournal={upsertJournal}
-      produits={produits}
+      produits={produits} upsertProduit={upsertProduit} removeProduit={removeProduit}
+      stockMvts={stockMvts}
+      upsertStockMvt={upsertStockMvt}
       onAncienEcran={(t)=>{ setAncienEcran(t||"home"); window.scrollTo(0,0); }}
       onDeconnexion={handleLogout}
     />

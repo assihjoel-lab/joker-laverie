@@ -19,12 +19,14 @@ const TYPES = {
   suppression: "Suppression",
   correction_cloture: "Clôture corrigée",
   reglage: "Réglage",
+  points: "Points fidélité",
+  stock: "Stock",
 };
 
 // Petite icône devant chaque action.
-const ICONES = { commande: "➕", paiement: "💰", statut: "🧺", poids: "⚖️", livraison: "🛵", relance: "📣", cadeau: "🎁", depense: "🧾", cloture: "🔒", modif_commande: "✏️", correction_paiement: "↩️", suppression: "🗑️", correction_cloture: "🔒", reglage: "⚙️" };
+const ICONES = { commande: "➕", paiement: "💰", statut: "🧺", poids: "⚖️", livraison: "🛵", relance: "📣", cadeau: "🎁", depense: "🧾", cloture: "🔒", modif_commande: "✏️", correction_paiement: "↩️", suppression: "🗑️", correction_cloture: "🔒", reglage: "⚙️", points: "🏅", stock: "📦" };
 export function iconeJournal(e) {
-  if (e.type === "statut" && /→s*Remis/.test(e.detail || "")) return "🤝";
+  if (e.type === "statut" && /→\s*Remis/.test(e.detail || "")) return "🤝";
   return ICONES[e.type] || "•";
 }
 
@@ -33,7 +35,7 @@ const FILTRES = [
   { id: "sensible", label: "⚠️ À surveiller" },
   { id: "argent", label: "💰 Argent", types: ["paiement", "depense", "cloture", "correction_paiement", "correction_cloture"] },
   { id: "commandes", label: "🧺 Commandes", types: ["commande", "statut", "poids", "livraison", "relance", "cadeau", "modif_commande", "suppression"] },
-  { id: "reglage", label: "⚙️ Réglages", types: ["reglage"] },
+  { id: "reglage", label: "⚙️ Gestion", types: ["reglage", "points", "stock"] },
 ];
 
 function jourDe(e) {

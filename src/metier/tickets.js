@@ -71,7 +71,7 @@ ${c.remise ? r(`Remise (${c.remise}%)`, "incluse") : ""}
 ${dejaPaye(c) > 0 ? r("Déjà payé", fmt(dejaPaye(c)) + " F") : ""}
 ${r(reste > 0 ? "Reste à payer" : "Paiement", reste > 0 ? fmt(reste) + " F" : "Payé (" + labelMode(c.paiement) + ")")}
 ${c.heureRetrait ? r("Prêt", quand(c.heureRetrait, new Date(c.createdAt || Date.now()))) : ""}
-${c.note ? `<div class="rq">📝 ${echapper(c.note)}</div>` : ""}
+${typeof c.note === "string" && c.note ? `<div class="rq">📝 ${echapper(c.note)}</div>` : ""}
 <hr class="sep"/><div class="c"><img src="${qrUrl}" width="${qr}" height="${qr}" style="display:block;margin:0 auto 3px"/><div class="s">Scannez pour suivre votre linge</div></div>
 <hr class="sep"/><div class="f">Merci de votre confiance !<br/>Présentez ce ticket pour récupérer votre linge.</div>
 </body></html>`;

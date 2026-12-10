@@ -195,7 +195,8 @@ export function appliquerCadeau(client, c, r, date) {
     ...c,
     total,
     recompenseAppliquee: r.label,
-    note: (c.note || "") + (c.note ? " · " : "") + "Récompense: " + r.label,
+    // Une note en nombre est l'avis du client : on la garde telle quelle.
+    note: typeof c.note === "number" ? c.note : (c.note || "") + (c.note ? " · " : "") + "Récompense: " + r.label,
   };
   return { clientMaj, cmdMaj };
 }
