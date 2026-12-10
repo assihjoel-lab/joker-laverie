@@ -9,7 +9,7 @@
   - **Étape 1** : un compte « comptoir » pour le téléphone de la boutique, puis de nouvelles règles. Cela ferme les codes, l'argent, les réglages et les suppressions.
   - **Étape 2** : réécrire l'appli client pour qu'elle ne télécharge plus toute la base. Cela ferme les données des clients.
 
-> ⚠️ Ne colle pas les nouvelles règles dans la console avant que l'appli soit prête (étape 1, point 4). Sinon, le téléphone de la boutique ne verra plus rien.
+> ✅ **Les étapes 1 et 2 sont faites** (5 et 10 décembre 2026). Les règles en ligne sont celles de [`firebase/firestore.etape2.rules`](firebase/firestore.etape2.rules).
 
 ---
 
@@ -131,6 +131,13 @@ Va sur <https://console.firebase.google.com>, puis ouvre le projet **joker-laver
 ---
 
 ## 5. Étape 2 — protéger les données des clients
+
+> ✅ **Étape 2 faite le 10 décembre 2026.**
+> - Règles de transition publiées (12 h 58), après avoir vérifié que les règles en place étaient exactement [`firebase/firestore.rules`](firebase/firestore.rules) (sauvegarde).
+> - Appli publiée (commit f876cfc) ; le gérant a ouvert l'appli : les 57 fiches clients ont reçu leur lien et leur fiche de suivi.
+> - joker-client.vercel.app renvoie vers joker-laverie.vercel.app/c (307, en gardant `?code=` / `?ticket=`).
+> - Règles de l'étape 2 publiées (13 h 07). Vérifié sans compte : commandes, clients, demandes, avis et numéros de paiement refusés ; une fiche de suivi se lit seulement avec son lien ; prix, promos et friperie restent publics. L'appli gérant marche.
+> - **En cas de problème** : recoller [`firebase/firestore.transition.rules`](firebase/firestore.transition.rules) et cliquer sur **Publier**.
 
 **Le principe.** L'appli client ne télécharge plus la base. Chaque client a une **fiche de suivi** publique et minimale dans `suivi/{jeton}` :
 - ce qu'elle contient : prénom, points, code de parrainage, numéros Flooz / T-Money, et les commandes (en cours + 10 dernières rendues : étape, articles en bref, total, reste à payer, heure promise, livraison) ;
