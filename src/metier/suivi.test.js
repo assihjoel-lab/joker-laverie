@@ -22,6 +22,9 @@ import {
   commandeAvecLivraison,
   demandeFermee,
   lienCarte,
+  rangerTarifs,
+  panierDemande,
+  estExpress,
 } from "./demandes";
 import { construireCommande } from "./commandes";
 import { resteAPayer } from "./paiements";
@@ -308,5 +311,48 @@ describe("demandes de l'appli client", () => {
 
   test("demande fermée : seuls les champs de suivi sont écrits", () => {
     expect(demandeFermee({ id: "d1", nom: "Ama", creeLe: 5 }, "traitee", { par: "Sara", commandeId: "T-0100", ts: 9 })).toEqual({ id: "d1", statut: "traitee", traiteePar: "Sara", traiteeLe: 9, commandeId: "T-0100" });
+  });
+});
+
+describe("prix pour les clients : lavage, express, pressing", () => {
+  const tarifs = [
+    { id: 1, label: "Lavage standard, séchage", prix: 600, type: "kg" },
+    { id: 2, label: "Lavage, Séchage et Repassage", prix: 800, type: "kg" },
+    { id: 3, label: "Pressing veste complet", prix: 1500, type: "unite" },
+    { id: 4, label: "Service Xpress", prix: 200, type: "kg" },
+    { id: 5, label: "repassage chemise", prix: 300, type: "unite" },
+  ];
+
+  test("le Xpress est reconnu, pas le pressing", () => {
+    expect(estExpress({ label: "Service Xpress" })).toBe(true);
+    expect(estExpress({ label: "Lavage express" })).toBe(true);
+    expect(estExpress({ label: "Pressing veste complet" })).toBe(false);
+  });
+
+  test("lavage au kilo d'abord, express à part, pressing ensuite", () => {
+    const r = rangerTarifs(tarifs);
+    expect(r.lavage.map((t) => t.id)).toEqual([1, 2]);
+    expect(r.express.id).toBe(4);
+    expect(r.pressing.map((t) => t.id)).toEqual([3, 5]);
+  });
+
+  test("l'option express ajoute le même poids que le lavage", () => {
+    const p = panierPropre(panierDemande({ 1: "3", 2: "1.5", 5: "2" }, tarifs, true), tarifs);
+    expect(p.find((l) => l.tarifId === 4)).toMatchObject({ poids: 4.5, prix: 200, type: "kg" });
+    expect(p).toHaveLength(4);
+  });
+
+  test("jamais d'express seul, même si on l'envoie directement", () => {
+    expect(panierDemande({ 5: "2" }, tarifs, true).some((l) => String(l.tarifId) === "4")).toBe(false);
+    expect(panierDemande({ 4: "3" }, tarifs, false)).toEqual([]);
+    expect(panierPropre([{ tarifId: 4, poids: "5" }, { tarifId: 3, qte: 1 }], tarifs).map((l) => l.tarifId)).toEqual([3]);
+    // Pas plus de kilos d'express que de kilos de lavage.
+    expect(panierPropre([{ tarifId: 1, poids: "2" }, { tarifId: 4, poids: "9" }], tarifs)[1].poids).toBe(2);
+  });
+
+  test("sans tarif express, rien ne change", () => {
+    const sans = tarifs.filter((t) => t.id !== 4);
+    expect(rangerTarifs(sans).express).toBe(null);
+    expect(panierDemande({ 1: "2" }, sans, true)).toEqual([{ tarifId: "1", poids: "2", qte: "2" }]);
   });
 });

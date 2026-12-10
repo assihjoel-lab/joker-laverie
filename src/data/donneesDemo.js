@@ -20,6 +20,7 @@ const TARIFS = [
   { id: 5, label: "Costume 2 pièces", prix: 2500, type: "unite" },
   { id: 6, label: "Robe / boubou", prix: 1000, type: "unite" },
   { id: 7, label: "Couette / drap", prix: 2000, type: "unite" },
+  { id: 8, label: "Service Xpress", prix: 200, type: "kg" },
 ];
 
 const REWARDS = [

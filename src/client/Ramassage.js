@@ -1,12 +1,12 @@
 // « Faire ramasser mon linge » : le client choisit ses services, donne son adresse,
 // et envoie une demande. La boutique l'appelle, puis crée la commande après la pesée.
 import { useState } from "react";
-import { Bouton, Carte, Feuille, Champ, Ligne, Compteur, Puce } from "../employe/ui";
+import { Bouton, Carte, Feuille, Champ, Ligne, Compteur, Puce, Coche } from "../employe/ui";
 import { SOURCES_CLIENT, FRAIS_LIVRAISON_DEFAUT } from "../metier/constantes";
 import { francs } from "../metier/format";
 import { montantLigne } from "../metier/calculs";
-import { demandeRamassage, manqueDemande, panierPropre } from "../metier/demandes";
-import { useClient, ecrireBoutique } from "./commun";
+import { demandeRamassage, manqueDemande, panierPropre, panierDemande, rangerTarifs } from "../metier/demandes";
+import { useClient, ecrireBoutique, BoutonDeroulant } from "./commun";
 import { mesInfos, garderMesInfos, envoyer, messageErreur } from "./donnees";
 
 // Bouton « Envoyer ma position » : met un lien Google Maps dans l'adresse.
@@ -43,6 +43,8 @@ export default function Ramassage({ onFermer }) {
   const { fiche, tarifs, notifier } = useClient();
   const infos = mesInfos();
   const [quantites, setQuantites] = useState({});
+  const [avecExpress, setAvecExpress] = useState(false);
+  const [voirPressing, setVoirPressing] = useState(false);
   const [nom, setNom] = useState(infos.nom || "");
   const [tel, setTel] = useState(infos.tel || "");
   const [adresse, setAdresse] = useState(infos.adresse || "");
@@ -54,10 +56,13 @@ export default function Ramassage({ onFermer }) {
   // Un client avec son lien est déjà connu : pas de parrain ni de « comment nous avez-vous connus ».
   const nouveau = !fiche;
 
-  const choix = Object.entries(quantites)
-    .filter(([, v]) => parseFloat(v) > 0)
-    .map(([tarifId, v]) => ({ tarifId, poids: v, qte: v }));
+  const { lavage, express, pressing } = rangerTarifs(tarifs);
+  const choix = panierDemande(quantites, tarifs, avecExpress);
   const panier = panierPropre(choix, tarifs);
+  const kilosLavage = lavage.reduce((s, t) => s + (parseFloat(quantites[t.id]) || 0), 0);
+  const pressingChoisi = pressing.some((t) => parseFloat(quantites[t.id]) > 0);
+  // La liste « Pressing » reste ouverte si des articles y sont choisis, ou s'il n'y a pas de lavage au kilo.
+  const pressingOuvert = voirPressing || pressingChoisi || lavage.length === 0;
   const sousTotal = panier.reduce((s, l) => s + montantLigne(l), 0);
 
   async function valider() {
@@ -110,34 +115,54 @@ export default function Ramassage({ onFermer }) {
     );
   }
 
+  function carteService(t) {
+    const kg = (t.type || "kg") === "kg";
+    const v = quantites[t.id] || "0";
+    return (
+      <Carte key={t.id} className={parseFloat(v) > 0 ? "jc-choisi" : ""}>
+        <div className="jc-entre" style={{ marginBottom: 8 }}>
+          <p className="ej-gras">{t.label}</p>
+          <span className="ej-petit ej-gras" style={{ whiteSpace: "nowrap" }}>
+            {francs(t.prix)} {kg ? "/ kg" : "/ pièce"}
+          </span>
+        </div>
+        <Compteur
+          label={kg ? `kilos de ${t.label}` : `pièces de ${t.label}`}
+          decimal={kg}
+          pas={1}
+          valeur={v}
+          onChange={(x) => setQuantites((q) => ({ ...q, [t.id]: x }))}
+        />
+        <p className="ej-petit ej-doux" style={{ marginTop: 4 }}>{kg ? "kilos (environ)" : "pièces"}</p>
+      </Carte>
+    );
+  }
+
   return (
     <Feuille titre="Faire ramasser mon linge" onFermer={onFermer}>
       <p className="ej-gras" style={{ marginBottom: 8 }}>1. Vos services</p>
       <p className="ej-petit ej-doux" style={{ marginBottom: 10 }}>
         Une estimation suffit : nous pesons le linge à la boutique.
       </p>
-      {tarifs.map((t) => {
-        const kg = (t.type || "kg") === "kg";
-        const v = quantites[t.id] || "0";
-        return (
-          <Carte key={t.id} className={parseFloat(v) > 0 ? "jc-choisi" : ""}>
-            <div className="jc-entre" style={{ marginBottom: 8 }}>
-              <p className="ej-gras">{t.label}</p>
-              <span className="ej-petit ej-gras" style={{ whiteSpace: "nowrap" }}>
-                {francs(t.prix)} {kg ? "/ kg" : "/ pièce"}
-              </span>
-            </div>
-            <Compteur
-              label={kg ? `kilos de ${t.label}` : `pièces de ${t.label}`}
-              decimal={kg}
-              pas={1}
-              valeur={v}
-              onChange={(x) => setQuantites((q) => ({ ...q, [t.id]: x }))}
-            />
-            <p className="ej-petit ej-doux" style={{ marginTop: 4 }}>{kg ? "kilos (environ)" : "pièces"}</p>
-          </Carte>
-        );
-      })}
+      {lavage.map(carteService)}
+
+      {express && (
+        <Carte className={avecExpress && kilosLavage > 0 ? "jc-choisi" : ""}>
+          <Coche on={avecExpress && kilosLavage > 0} disabled={kilosLavage <= 0} onClick={() => setAvecExpress(!avecExpress)}>
+            ⚡ Express : linge prêt plus vite (+{francs(express.prix)} / kg)
+          </Coche>
+          {kilosLavage <= 0 && <p className="ej-petit ej-doux" style={{ marginTop: 4 }}>En plus d'un lavage au kilo.</p>}
+        </Carte>
+      )}
+
+      {pressing.length > 0 && (
+        <>
+          <BoutonDeroulant ouvert={pressingOuvert} onClick={() => setVoirPressing(!pressingOuvert)}>
+            👔 Pressing
+          </BoutonDeroulant>
+          {pressingOuvert && pressing.map(carteService)}
+        </>
+      )}
 
       <p className="ej-gras" style={{ margin: "16px 0 8px" }}>2. Vos coordonnées</p>
       <Champ label="Votre nom" value={nom} onChange={(e) => setNom(e.target.value)} autoComplete="name" />

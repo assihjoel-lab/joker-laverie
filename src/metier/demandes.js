@@ -19,8 +19,38 @@ export function numeroDemande(prefixe = "RAM", alea = Math.random) {
 }
 
 // Panier envoyé par le client : libellés et prix repris des tarifs du moment.
+// Le « Service Xpress » (ou Express) est un supplément au kilo, pas un service à lui seul.
+export function estExpress(t) {
+  return /\b(x|ex)press\b/i.test(String(t?.label || ""));
+}
+const auKilo = (t) => (t?.type || "kg") === "kg";
+
+// Classement des prix pour les clients : le lavage au kilo d'abord, le supplément express
+// à part, et tout le reste (pressing, articles à la pièce) dans un groupe à ouvrir.
+export function rangerTarifs(tarifs) {
+  const liste = tarifs || [];
+  const express = liste.find((t) => auKilo(t) && estExpress(t)) || null;
+  const autres = liste.filter((t) => t !== express);
+  return { lavage: autres.filter(auKilo), express, pressing: autres.filter((t) => !auKilo(t)) };
+}
+
+// Panier d'une demande à partir des quantités choisies : avec l'option express, une ligne
+// « Xpress » du même poids que le lavage au kilo (jamais seule).
+export function panierDemande(quantites, tarifs, avecExpress) {
+  const { express } = rangerTarifs(tarifs);
+  const choix = Object.entries(quantites || {})
+    .filter(([id, v]) => parseFloat(v) > 0 && !(express && String(id) === String(express.id)))
+    .map(([tarifId, v]) => ({ tarifId, poids: v, qte: v }));
+  const kilos = choix.reduce((s, l) => {
+    const t = (tarifs || []).find((x) => String(x.id) === String(l.tarifId));
+    return s + (t && auKilo(t) ? parseFloat(String(l.poids).replace(",", ".")) || 0 : 0);
+  }, 0);
+  if (avecExpress && express && kilos > 0) choix.push({ tarifId: express.id, poids: String(kilos), qte: String(kilos) });
+  return choix;
+}
+
 export function panierPropre(panier, tarifs) {
-  return (panier || [])
+  const lignes = (panier || [])
     .slice(0, LIMITES.panier)
     .map((l) => {
       const t = (tarifs || []).find((x) => String(x.id) === String(l.tarifId));
@@ -34,9 +64,15 @@ export function panierPropre(panier, tarifs) {
         type: kg ? "kg" : "unite",
         poids: kg ? Math.min(100, Math.max(0, poids)) : 0,
         qte: kg ? 1 : Math.min(100, Math.max(1, parseInt(l.qte, 10) || 1)),
+        express: estExpress(t),
       };
     })
     .filter(Boolean);
+  // Le supplément express ne compte que s'il y a du lavage au kilo, et jamais pour plus de kilos.
+  const kilos = Math.round(lignes.filter((l) => l.type === "kg" && !l.express).reduce((s, l) => s + l.poids, 0) * 10) / 10;
+  return lignes
+    .filter((l) => !(l.express && l.type === "kg" && kilos <= 0))
+    .map(({ express, ...l }) => (express && l.type === "kg" ? { ...l, poids: Math.min(l.poids, kilos) } : l));
 }
 
 export function totalEstime(panier, frais = FRAIS_LIVRAISON_DEFAUT) {

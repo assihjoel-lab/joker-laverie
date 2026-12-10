@@ -1,11 +1,49 @@
 // Accueil de l'appli client : boutique ouverte ?, linge en cours, promotion, ramassage, prix, horaires.
+import { useState } from "react";
 import { Bouton, Carte, Section } from "../employe/ui";
 import { BOUTIQUE } from "../metier/constantes";
 import { francs, telInternational } from "../metier/format";
 import { infoEtape } from "../metier/etapes";
 import { dateDeJourISO, dateCourte } from "../metier/format";
-import { useClient, InviteLien, ecrireBoutique } from "./commun";
+import { useClient, InviteLien, ecrireBoutique, BoutonDeroulant } from "./commun";
 import { HORAIRES_CLIENT, etatBoutique } from "./horaires";
+import { rangerTarifs } from "../metier/demandes";
+
+function LignePrix({ t }) {
+  return (
+    <div className="ej-ligne">
+      <span>{t.label}</span>
+      <span className="ej-gras" style={{ whiteSpace: "nowrap" }}>
+        {francs(t.prix)} {(t.type || "kg") === "kg" ? "/ kg" : "/ pièce"}
+      </span>
+    </div>
+  );
+}
+
+// Les prix au kilo (lavage, Xpress) restent visibles ; le reste est dans la liste « Pressing ».
+function NosPrix({ tarifs }) {
+  const [voirPressing, setVoirPressing] = useState(false);
+  const { pressing } = rangerTarifs(tarifs);
+  const principaux = tarifs.filter((t) => !pressing.includes(t));
+  const ouvert = voirPressing || principaux.length === 0;
+  return (
+    <Section titre="Nos prix">
+      <Carte>
+        {principaux.map((t) => (
+          <LignePrix key={t.id} t={t} />
+        ))}
+        {pressing.length > 0 && (
+          <>
+            <BoutonDeroulant ouvert={ouvert} onClick={() => setVoirPressing(!ouvert)}>
+              👔 Pressing
+            </BoutonDeroulant>
+            {ouvert && pressing.map((t) => <LignePrix key={t.id} t={t} />)}
+          </>
+        )}
+      </Carte>
+    </Section>
+  );
+}
 
 export default function Accueil() {
   const { fiche, statut, promo, tarifs, aller, ouvrirRamassage } = useClient();
@@ -52,20 +90,7 @@ export default function Accueil() {
         </div>
       )}
 
-      {tarifs.length > 0 && (
-        <Section titre="Nos prix">
-          <Carte>
-            {tarifs.map((t) => (
-              <div key={t.id} className="ej-ligne">
-                <span>{t.label}</span>
-                <span className="ej-gras">
-                  {francs(t.prix)} {(t.type || "kg") === "kg" ? "/ kg" : "/ pièce"}
-                </span>
-              </div>
-            ))}
-          </Carte>
-        </Section>
-      )}
+      {tarifs.length > 0 && <NosPrix tarifs={tarifs} />}
 
       <Section titre="Nous trouver">
         <Carte>

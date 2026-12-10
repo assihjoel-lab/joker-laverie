@@ -146,3 +146,27 @@
   height: 100%;
   object-fit: cover;
 }
+
+/* Option pas encore possible (ex : Express sans lavage au kilo). */
+.ej-coche:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Titre de liste déroulante (« Pressing »). */
+.jc-deroulant {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--bleu-pale);
+  border-radius: 12px;
+  background: var(--bleu-pale);
+  color: var(--bleu);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
