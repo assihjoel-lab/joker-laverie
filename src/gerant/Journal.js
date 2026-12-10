@@ -21,10 +21,12 @@ const TYPES = {
   reglage: "Réglage",
   points: "Points fidélité",
   stock: "Stock",
+  demande: "Demande client",
+  lien: "Lien client",
 };
 
 // Petite icône devant chaque action.
-const ICONES = { commande: "➕", paiement: "💰", statut: "🧺", poids: "⚖️", livraison: "🛵", relance: "📣", cadeau: "🎁", depense: "🧾", cloture: "🔒", modif_commande: "✏️", correction_paiement: "↩️", suppression: "🗑️", correction_cloture: "🔒", reglage: "⚙️", points: "🏅", stock: "📦" };
+const ICONES = { commande: "➕", paiement: "💰", statut: "🧺", poids: "⚖️", livraison: "🛵", relance: "📣", cadeau: "🎁", depense: "🧾", cloture: "🔒", modif_commande: "✏️", correction_paiement: "↩️", suppression: "🗑️", correction_cloture: "🔒", reglage: "⚙️", points: "🏅", stock: "📦", demande: "📲", lien: "🔗" };
 export function iconeJournal(e) {
   if (e.type === "statut" && /→\s*Remis/.test(e.detail || "")) return "🤝";
   return ICONES[e.type] || "•";

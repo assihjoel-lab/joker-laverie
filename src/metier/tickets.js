@@ -4,6 +4,7 @@ import { fmt, quand } from "./format";
 import { lignesDe, montantLigne, estAuKilo } from "./calculs";
 import { dejaPaye, resteAPayer } from "./paiements";
 import { compteurSuivant } from "../data/backend";
+import { svgQR } from "./qr";
 
 const pad = (n) => "JK-" + String(n).padStart(3, "0");
 
@@ -43,11 +44,12 @@ const CSS = {
     "*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;width:80mm;margin:0 auto;padding:6mm}.c{text-align:center}.t{font-size:18px;font-weight:900;letter-spacing:3px;margin:4px 0}.s{font-size:9px;color:#666}.sep{border:none;border-top:1px dashed #bbb;margin:8px 0}.r{display:flex;justify-content:space-between;gap:6px;padding:3px 0;font-size:11px;border-bottom:1px solid #f0f0f0}.r span:last-child{font-weight:700;text-align:right}.rq{font-size:10px;color:#b00020}.big{font-size:22px;font-weight:900;letter-spacing:2px;color:#1A3EBD}.f{font-size:9px;color:#888;margin-top:8px;text-align:center;line-height:1.6}",
 };
 
-export function htmlTicket(c, format = "58mm") {
+// lien = lien personnel du client (voir suivi.js). Sans lien, le QR mène à l'appli client.
+export function htmlTicket(c, format = "58mm", lien = null) {
   const lignes = lignesDe(c);
-  const cible = c.codeClient ? `${BOUTIQUE.appClient}?code=${c.codeClient}` : `${BOUTIQUE.appClient}?ticket=${c.id}`;
-  const qr = format === "58mm" ? 70 : 100;
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(cible)}&bgcolor=ffffff&color=1A3EBD&qzone=1`;
+  const cible = lien || BOUTIQUE.appClient;
+  const qr = format === "58mm" ? 90 : 110;
+  const qrSvg = svgQR(cible, { taille: qr, couleur: format === "58mm" ? "#000" : "#1A3EBD" });
   const logo = format === "58mm" ? "" : `<img src="${window.location.origin}/icon-192.png" width="48" height="48" style="border-radius:50%"/>`;
   const r = (k, v, cls = "r") => `<div class="${cls}"><span>${echapper(k)}</span><span>${echapper(v)}</span></div>`;
   const reste = resteAPayer(c);
@@ -62,7 +64,7 @@ export function htmlTicket(c, format = "58mm") {
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Ticket ${echapper(c.id)}</title><style>${CSS[format]}</style></head><body>
 <div class="c">${logo}<div class="t">JOKER LAVERIE</div><div class="s">${echapper(BOUTIQUE.adresse)}</div></div><hr class="sep"/>
 <div class="c big">${echapper(c.id)}</div><hr class="sep"/>
-${r("Date", c.date)}${r("Client", c.client)}${c.tel ? r("Tél", c.tel) : ""}${c.codeClient ? r("Code", c.codeClient) : ""}
+${r("Date", c.date)}${r("Client", c.client)}${c.tel ? r("Tél", c.tel) : ""}${c.codeClient ? r("Parrainage", c.codeClient) : ""}
 ${c.nbPieces ? r("Pièces", c.nbPieces) : ""}<hr class="sep"/>
 ${articles}
 ${frais ? r("Livraison", "+" + fmt(frais) + " F") : ""}
@@ -72,13 +74,13 @@ ${dejaPaye(c) > 0 ? r("Déjà payé", fmt(dejaPaye(c)) + " F") : ""}
 ${r(reste > 0 ? "Reste à payer" : "Paiement", reste > 0 ? fmt(reste) + " F" : "Payé (" + labelMode(c.paiement) + ")")}
 ${c.heureRetrait ? r("Prêt", quand(c.heureRetrait, new Date(c.createdAt || Date.now()))) : ""}
 ${typeof c.note === "string" && c.note ? `<div class="rq">📝 ${echapper(c.note)}</div>` : ""}
-<hr class="sep"/><div class="c"><img src="${qrUrl}" width="${qr}" height="${qr}" style="display:block;margin:0 auto 3px"/><div class="s">Scannez pour suivre votre linge</div></div>
+<hr class="sep"/><div class="c"><div style="width:${qr}px;margin:0 auto 3px">${qrSvg}</div><div class="s">${lien ? "Scannez pour suivre votre linge et vos points<br/>Lien personnel : ne le partagez pas" : "Scannez pour nos services"}</div></div>
 <hr class="sep"/><div class="f">Merci de votre confiance !<br/>Présentez ce ticket pour récupérer votre linge.</div>
 </body></html>`;
 }
 
-export function imprimerTicket(c, format = "58mm") {
-  const html = htmlTicket(c, format);
+export function imprimerTicket(c, format = "58mm", lien = null) {
+  const html = htmlTicket(c, format, lien);
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
   if (!ios) {
     const w = window.open("", "_blank", format === "58mm" ? "width=260,height=640" : "width=440,height=720");

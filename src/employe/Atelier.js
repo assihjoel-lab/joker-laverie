@@ -88,7 +88,7 @@ export function FeuillePret({ c, onFermer }) {
 
   function valider() {
     const maj = actions.avancer(c, "pret", { emplacement: emplacement.trim() });
-    if (prevenir && c.tel) ouvrirWhatsApp(c.tel, messagePret(maj));
+    if (prevenir && c.tel) ouvrirWhatsApp(c.tel, messagePret(maj, actions.lienPour(maj)));
     notifier(`✅ ${c.id} est prêt`);
     onFermer();
   }

@@ -82,7 +82,7 @@ function ControleRemise({ c, onRetour, onFini }) {
         </div>
         <div className="ej-pile">
           {fini.tel && (
-            <Bouton variante="wa" onClick={() => ouvrirWhatsApp(fini.tel, messageMerci(fini, client?.points))}>
+            <Bouton variante="wa" onClick={() => ouvrirWhatsApp(fini.tel, messageMerci(fini, client?.points, actions.lienPour(fini)))}>
               💬 Envoyer un merci sur WhatsApp
             </Bouton>
           )}

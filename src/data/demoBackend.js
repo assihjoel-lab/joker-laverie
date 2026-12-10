@@ -2,7 +2,7 @@
 // (écoute en direct, écriture, suppression), mais tout reste dans localStorage.
 import { donneesDemo, ROLES_DEMO } from "./donneesDemo";
 
-const CLE = "joker-demo-v3"; // v3 : promotions, avis, stock (lot 2 gérant)
+const CLE = "joker-demo-v4"; // v4 : liens de suivi, demandes et avis de l'appli client (étape 2)
 let etat = charger();
 const ecouteurs = new Set();
 
@@ -89,6 +89,20 @@ export async function ecrireDoc(col, id, data, merge = true) {
   etat[col][k] = copie(merge && avant ? { ...avant, ...data } : data);
   sauver();
   notifier(col);
+}
+
+// Création seule (appli client) : "creeLe" = heure du serveur. Un document qui existe déjà
+// est refusé, comme dans la vraie base (un seul avis par commande).
+export async function creerDoc(col, id, data) {
+  const k = id ? String(id) : "d_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  if (etat[col] && etat[col][k]) {
+    const err = new Error("Document déjà existant");
+    err.code = "permission-denied";
+    throw err;
+  }
+  // "id" : comme la vraie base, qui donne l'id du document à ceux qui écoutent la collection.
+  await ecrireDoc(col, k, { ...data, id: k, creeLe: Date.now() }, false);
+  return k;
 }
 
 export async function supprimerDoc(col, id) {

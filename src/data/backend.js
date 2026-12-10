@@ -11,5 +11,6 @@ export const ecouterCollection = impl.ecouterCollection;
 export const ecouterDoc = impl.ecouterDoc;
 export const ecrireDoc = impl.ecrireDoc;
 export const supprimerDoc = impl.supprimerDoc;
+export const creerDoc = impl.creerDoc;
 export const compteurSuivant = impl.compteurSuivant;
 export const reinitialiserDemo = impl.reinitialiserDemo;

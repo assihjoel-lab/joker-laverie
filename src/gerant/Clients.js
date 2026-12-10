@@ -128,7 +128,7 @@ export default function Clients({ onRetour }) {
 }
 
 function FicheClient({ e, onFermer, onNouvelleCle }) {
-  const { rewards, ouvrirFiche } = useEspace();
+  const { rewards, ouvrirFiche, actions } = useEspace();
   const [points, setPoints] = useState(false);
   const n = niveau(e.points || 0);
   const source = SOURCES_CLIENT.find((s) => s.id === e.source);
@@ -146,7 +146,7 @@ function FicheClient({ e, onFermer, onNouvelleCle }) {
         <Ligne g="Commandes" d={e.nbCommandes} />
         <Ligne g="Dernière visite" d={depuisLe(e.derniereVisite)} />
         <Ligne g="Téléphone" d={e.tel || "—"} />
-        {e.codeClient && <Ligne g="Code client" d={e.codeClient} />}
+        {e.codeClient && <Ligne g="Code parrainage" d={e.codeClient} />}
         {source && <Ligne g="Nous a connus par" d={`${source.icone} ${source.label}`} />}
         {!e.fiche && <p className="ej-petit ej-orange" style={{ marginTop: 8 }}>Ce client n'a pas encore de fiche (anciennes commandes). Elle sera créée si vous ajustez ses points.</p>}
       </Carte>
@@ -161,6 +161,32 @@ function FicheClient({ e, onFermer, onNouvelleCle }) {
           🏅 Ajuster les points
         </Bouton>
       </div>
+
+      {e.fiche && (
+        <Carte>
+          <p className="ej-gras">🔗 Lien personnel de l'appli client</p>
+          <p className="ej-petit ej-doux" style={{ marginBottom: 8 }}>
+            Le client y suit son linge, ses points et ses cadeaux. Il est aussi dans le QR code du ticket.
+          </p>
+          <div className="ej-rangee" style={{ flexWrap: "wrap" }}>
+            {telValide(e.tel) && (
+              <Bouton variante="wa" petit style={{ width: "auto" }} onClick={() => actions.envoyerLien({ ...e.fiche, nom: e.nom, tel: e.tel })}>
+                📲 Envoyer son lien
+              </Bouton>
+            )}
+            <Bouton
+              variante="discret"
+              petit
+              style={{ width: "auto" }}
+              onClick={() =>
+                window.confirm(`Créer un nouveau lien pour ${e.nom} ? L'ancien ne marchera plus (à faire si le lien a été partagé par erreur).`) && actions.changerLien(e.fiche)
+              }
+            >
+              ♻️ Changer son lien
+            </Bouton>
+          </div>
+        </Carte>
+      )}
 
       {cadeaux.length > 0 && (
         <Carte className="ok">

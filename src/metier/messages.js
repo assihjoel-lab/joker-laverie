@@ -20,6 +20,11 @@ function detailArticles(c) {
     .join("\n");
 }
 
+// Ligne avec le lien personnel du client (voir suivi.js), s'il y en a un.
+function ligneLien(lien, texte = "📱 Suivez votre linge et vos points") {
+  return lien ? `${texte} : ${lien}` : null;
+}
+
 function lignePaiement(c) {
   const reste = resteAPayer(c);
   if (reste === 0) return "✅ Payé";
@@ -27,7 +32,7 @@ function lignePaiement(c) {
   return `💳 À payer au retrait : *${fmt(reste)} F*`;
 }
 
-export function messageDepot(c) {
+export function messageDepot(c, lien) {
   return [
     `🃏 *${BOUTIQUE.nom}*`,
     ``,
@@ -42,6 +47,7 @@ export function messageDepot(c) {
     c.heureRetrait ? `⏱️ Prêt ${quand(c.heureRetrait)}` : null,
     c.livraison ? `🛵 Livraison : ${labelLivraison(c.livraison)}` : null,
     ``,
+    ligneLien(lien),
     `Gardez ce numéro de ticket. Nous vous écrivons dès que c'est prêt. 🙏`,
   ]
     .filter((l) => l !== null)
@@ -49,7 +55,7 @@ export function messageDepot(c) {
 }
 
 // Après une correction de la commande par le gérant.
-export function messageModification(c) {
+export function messageModification(c, lien) {
   return [
     `🃏 *${BOUTIQUE.nom}*`,
     ``,
@@ -61,13 +67,14 @@ export function messageModification(c) {
     `💰 *Nouveau total : ${fmt(c.total)} FCFA*`,
     lignePaiement(c),
     ``,
+    ligneLien(lien),
     `Merci de votre confiance. 🙏`,
   ]
     .filter((l) => l !== null)
     .join("\n");
 }
 
-export function messagePret(c) {
+export function messagePret(c, lien) {
   const reste = resteAPayer(c);
   return [
     `🃏 *${BOUTIQUE.nom}*`,
@@ -80,11 +87,14 @@ export function messagePret(c) {
     c.livraison === "recuperation" || c.livraison === "les-deux"
       ? `🛵 Nous vous l'apportons bientôt.`
       : `📍 Passez le récupérer : ${BOUTIQUE.adresse}`,
+    ligneLien(lien),
     `Merci ! 🙏`,
-  ].join("\n");
+  ]
+    .filter((l) => l !== null)
+    .join("\n");
 }
 
-export function messageRelance(c) {
+export function messageRelance(c, lien) {
   return [
     `🃏 *${BOUTIQUE.nom}*`,
     ``,
@@ -93,19 +103,21 @@ export function messageRelance(c) {
     resteAPayer(c) > 0 ? `💰 Reste à payer : *${fmt(resteAPayer(c))} F*` : null,
     ``,
     `📍 ${BOUTIQUE.adresse}`,
+    ligneLien(lien),
     `Passez quand vous voulez, nous le gardons au propre. Merci ! 🙏`,
   ]
     .filter((l) => l !== null)
     .join("\n");
 }
 
-export function messageMerci(c, pointsClient) {
+export function messageMerci(c, pointsClient, lien) {
   return [
     `🃏 *${BOUTIQUE.nom}*`,
     ``,
     `Merci ${c.client} ! Votre linge (ticket *${c.id}*) vous a été remis. 🙏`,
     c.points ? `🏅 +${c.points} points fidélité${pointsClient !== undefined ? ` (total : ${pointsClient} points)` : ""}` : null,
     ``,
+    ligneLien(lien, "📱 Vos points et votre avis"),
     `À très bientôt chez JOKER !`,
   ]
     .filter((l) => l !== null)
@@ -113,7 +125,7 @@ export function messageMerci(c, pointsClient) {
 }
 
 // Reçu renvoyé par le gérant depuis Factures.
-export function messageFacture(c) {
+export function messageFacture(c, lien) {
   const frais = c.livraison ? c.livraisonFrais || c.fraisLiv || 0 : 0;
   return [
     `🃏 *${BOUTIQUE.nom}*`,
@@ -122,7 +134,7 @@ export function messageFacture(c) {
     `🧾 *Reçu — ticket ${c.id}*`,
     `📅 ${c.date}`,
     `👤 ${c.client}`,
-    c.codeClient ? `🔑 Code client : ${c.codeClient}` : null,
+    c.codeClient ? `🎁 Code parrainage : ${c.codeClient}` : null,
     ``,
     detailArticles(c),
     frais ? `🛵 Livraison : +${fmt(frais)} F` : null,
@@ -132,10 +144,25 @@ export function messageFacture(c) {
     lignePaiement(c),
     c.points ? `🏅 Points gagnés : +${c.points}` : null,
     ``,
+    ligneLien(lien),
     `Merci de votre confiance ! 🙏`,
   ]
     .filter((l) => l !== null)
     .join("\n");
+}
+
+// Lien personnel envoyé au client (nouveau lien, ou lien perdu).
+export function messageLien(nom, lien) {
+  return [
+    `🃏 *${BOUTIQUE.nom}*`,
+    ``,
+    `Bonjour ${nom} 👋`,
+    `Voici votre lien personnel JOKER : vos commandes, vos points et vos cadeaux, au même endroit.`,
+    ``,
+    `📱 ${lien}`,
+    ``,
+    `Gardez ce message. Ce lien est à vous seul : ne le partagez pas. 🙏`,
+  ].join("\n");
 }
 
 // Petit mot pour un client qui n'est pas revenu depuis longtemps.

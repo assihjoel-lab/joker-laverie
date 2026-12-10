@@ -132,21 +132,31 @@ Va sur <https://console.firebase.google.com>, puis ouvre le projet **joker-laver
 
 ## 5. Étape 2 — protéger les données des clients
 
-**Le principe.** L'appli client ne télécharge plus la base. Chaque client a une **fiche de suivi** publique et minimale : son prénom, ses points et l'état de ses commandes (étape, reste à payer, heure promise). On la trouve dans `suivi/{jeton}`, où le jeton est un code secret de 20 caractères ou plus, impossible à deviner. Ce jeton remplace `?code=CLI-…` dans le QR code du ticket et dans le lien WhatsApp.
+**Le principe.** L'appli client ne télécharge plus la base. Chaque client a une **fiche de suivi** publique et minimale dans `suivi/{jeton}` :
+- ce qu'elle contient : prénom, points, code de parrainage, numéros Flooz / T-Money, et les commandes (en cours + 10 dernières rendues : étape, articles en bref, total, reste à payer, heure promise, livraison) ;
+- ce qu'elle ne contient **pas** : téléphone, adresse, position GPS, notes d'atelier, nom de famille.
 
-**À faire dans les applis :**
+Le jeton est un code secret de 24 caractères, impossible à deviner. Il est dans le QR code du ticket et dans les messages WhatsApp (reçu, prêt, merci). Il remplace `?code=CLI-…`.
 
-- **joker-laverie :**
-  - créer un jeton pour chaque client ;
-  - tenir sa fiche `suivi` à jour à chaque changement de commande ;
-  - afficher les **demandes de ramassage** reçues et les transformer en vraies commandes ;
-  - mettre le jeton dans le QR code et dans les messages.
-- **joker-client :**
-  - lire uniquement `suivi/{jeton}` ;
-  - écrire les demandes de ramassage dans `demandes` et les avis dans `avis` ;
-  - ne plus rien écrire dans `commandes` ni `clients`.
-  - Cela corrige aussi l'avis qui écrase la note de l'employé, et les numéros de ramassage en double.
-- **Ensuite**, publier [`firebase/firestore.etape2.rules`](firebase/firestore.etape2.rules), dans le même ordre et avec la même sauvegarde qu'à l'étape 1.
+**Ce qui est fait dans l'appli (dépôt joker-laverie) :**
+
+- **Appli client** : [`src/client/`](src/client/), à l'adresse **joker-laverie.vercel.app/c**. Elle lit seulement `suivi/{jeton}` et les infos publiques (prix, cadeaux, statut, promotions, friperie). Elle écrit seulement dans `demandes` (ramassage, livraison) et `avis` (un par commande).
+- **Boutique** :
+  - chaque client reçoit un jeton : au dépôt, à l'envoi de son lien, et une fois pour tous les anciens clients sur l'appareil du gérant ;
+  - les fiches `suivi` sont réécrites seulement quand leur contenu change ([`src/metier/suivi.js`](src/metier/suivi.js)) ;
+  - la section **« Demandes »** de l'accueil transforme une demande en vraie commande, après appel au client ;
+  - l'avis du client va dans `avisNote` : la note de l'atelier n'est plus écrasée ;
+  - le gérant peut **changer le lien** d'un client (l'ancien ne marche plus).
+- **Le QR code du ticket** est fabriqué dans l'appli : le lien secret n'est plus envoyé à un service extérieur.
+
+**Règles, dans l'ordre de mise en ligne (chaque étape avec l'accord du gérant) :**
+
+1. [`firebase/firestore.transition.rules`](firebase/firestore.transition.rules) : les règles de l'étape 1, plus `suivi`, `demandes` et `avis`. Elles n'enlèvent rien à personne.
+2. Mise en ligne de l'appli ; le gérant ouvre son appli, ce qui crée les liens de tous les clients.
+3. **joker-client.vercel.app** renvoie vers **/c** (même méthode que les anciennes applis : redirection et service worker « kill-switch »).
+4. [`firebase/firestore.etape2.rules`](firebase/firestore.etape2.rules) : plus aucune lecture publique de `commandes` ni de `clients`, et plus aucune écriture de l'ancienne appli client.
+
+Avant chaque publication, sauvegarder les règles en place (comme à l'étape 1).
 
 ---
 
@@ -160,7 +170,7 @@ Va sur <https://console.firebase.google.com>, puis ouvre le projet **joker-laver
 
 ## 7. Tester les règles (pour un développeur)
 
-Les tests sont dans [`firebase/regles.test.mjs`](firebase/regles.test.mjs). Ils font 29 tests (plus de 100 vérifications) : public, compte sans rôle, comptoir et gérant, pour les deux étapes. Ils tournent sur l'**émulateur local** de Firebase, avec un projet fictif `demo-…`, et ne touchent jamais la vraie base.
+Les tests sont dans [`firebase/regles.test.mjs`](firebase/regles.test.mjs). Ils font 79 tests : public, compte sans rôle, comptoir et gérant, pour l'étape 1, la transition et l'étape 2. Ils tournent sur l'**émulateur local** de Firebase, avec un projet fictif `demo-…`, et ne touchent jamais la vraie base.
 
 ```bash
 cd firebase

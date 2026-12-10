@@ -111,6 +111,19 @@ export function construireCommande({
   return c;
 }
 
+// Note du client (1 à 5) : l'avis de l'appli client, recopié dans "avisNote".
+// Les très anciens avis étaient une "note" en nombre. Une "note" en texte est une consigne d'atelier.
+export function noteClient(c) {
+  if (typeof c?.avisNote === "number") return c.avisNote;
+  if (typeof c?.note === "number") return c.note;
+  return null;
+}
+
+export function commentaireClient(c) {
+  if (typeof c?.avisNote === "number") return String(c.avisCommentaire || "");
+  return typeof c?.note === "number" ? String(c.commentaire || "") : "";
+}
+
 export function resumeServices(c) {
   return (c.panier || []).map((l) => l.label).join(", ");
 }

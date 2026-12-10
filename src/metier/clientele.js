@@ -3,7 +3,7 @@ import { jourISO, dateDeJourISO, joursEntre, chiffres } from "./format";
 import { codeClient } from "./calculs";
 import { etapeDe } from "./etapes";
 import { dejaPaye } from "./paiements";
-import { resumeServices } from "./commandes";
+import { resumeServices, noteClient, commentaireClient } from "./commandes";
 import { jourDeDateCourte, decalerJour } from "./gestion";
 
 // Jour ("AAAA-MM-JJ") où la commande a été déposée.
@@ -203,17 +203,20 @@ export function promoPropre({ id, label, remise, dateDebut, dateFin, actif, cibl
 
 // ── Avis ──
 
-// Avis laissés dans l'appli client : une note de 1 à 5 (nombre) et un commentaire.
+// Avis laissés dans l'appli client : une note de 1 à 5 et un commentaire (voir noteClient).
 // Une note en texte est une consigne pour l'atelier, pas un avis.
 export function avisClients(commandes, maintenant = new Date()) {
   return (commandes || [])
-    .filter((c) => typeof c.note === "number" && c.note >= 1 && c.note <= 5)
+    .filter((c) => {
+      const n = noteClient(c);
+      return n !== null && n >= 1 && n <= 5;
+    })
     .map((c) => ({
       id: c.id,
       client: c.client,
       tel: c.tel || "",
-      note: Math.round(c.note),
-      commentaire: String(c.commentaire || "").trim(),
+      note: Math.round(noteClient(c)),
+      commentaire: commentaireClient(c).trim(),
       date: c.date,
       jour: jourDeCommande(c, maintenant),
       createdAt: c.createdAt || 0,

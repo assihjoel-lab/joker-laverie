@@ -15,15 +15,17 @@ import Guide from "./Guide";
 import TableauDeBord from "../gerant/TableauDeBord";
 import Argent from "../gerant/Argent";
 import Gestion from "../gerant/Gestion";
-import { estDemo, reinitialiserDemo } from "../data/backend";
+import { estDemo, reinitialiserDemo, ecrireDoc, supprimerDoc } from "../data/backend";
 import { allerA, infoEtape, etapeDe } from "../metier/etapes";
 import { ajouterPaiement, majEtatPaiement, paiementsDe } from "../metier/paiements";
-import { recalculer } from "../metier/calculs";
+import { recalculer, trouverClient } from "../metier/calculs";
 import { clientDeCommande, clientApresChangement, appliquerCadeau, tachesAFaire } from "../metier/commandes";
 import { commandeModifiee, paiementRetire, clientApresSuppression, alertesGerant } from "../metier/gestion";
 import { pointsAjustes, nouvelleFiche } from "../metier/clientele";
 import { mouvementStock as calculerMouvement } from "../metier/stock";
-import { ouvrirWhatsApp, messageRelance, messageLivreur } from "../metier/messages";
+import { ouvrirWhatsApp, messageRelance, messageLivreur, messageLien } from "../metier/messages";
+import { nouveauJeton, estJeton, lienSuivi, suivisAMettreAJour, avisACopier, msDe } from "../metier/suivi";
+import { demandesOuvertes, demandeFermee, commandeAvecLivraison } from "../metier/demandes";
 import { fmt, dateCourte, heure } from "../metier/format";
 import { labelMode, TARIFS_INIT } from "../metier/constantes";
 
@@ -82,6 +84,75 @@ export default function EspaceEmploye(props) {
   }
 
   const par = employe?.nom || "";
+  const { avis = [], demandes = [], paiementConfig } = props;
+
+  // ── Fiches de suivi de l'appli client (voir metier/suivi.js) ──
+  // Écrites par tout appareil de l'équipe, seulement quand leur contenu change.
+  // Un petit lot à la fois : chaque écriture relance l'effet pour le lot suivant.
+  const syncEnPanne = useRef(false);
+  const clientsActuels = useRef(clients);
+  const dejaEcrits = useRef(new Map()); // jeton → empreinte déjà écrite par cet appareil
+  clientsActuels.current = clients;
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      avisACopier(commandes, avis).forEach((c) => upsertCmd(c).catch((e) => console.warn("avis", e?.code || e)));
+      const aEcrire = suivisAMettreAJour({ clients, commandes, avis, paiement: paiementConfig || {} });
+      for (const sv of aEcrire.slice(0, 25)) {
+        // Lien changé entre-temps (« Changer son lien ») : ne jamais réécrire l'ancien.
+        const encore = (clientsActuels.current || []).find((c) => c.id === sv.fiche.id);
+        if (!encore || encore.jeton !== sv.jeton) continue;
+        // Déjà écrit par cet appareil : si un autre appareil calcule autrement (heure du téléphone
+        // mal réglée…), on ne se renvoie pas la balle sans fin.
+        if (dejaEcrits.current.get(sv.jeton) === sv.hash) continue;
+        try {
+          await ecrireDoc("suivi", sv.jeton, sv.contenu, false);
+          await upsertClient({ id: sv.fiche.id, suiviHash: sv.hash });
+          dejaEcrits.current.set(sv.jeton, sv.hash);
+          syncEnPanne.current = false;
+        } catch (e) {
+          // Base pas encore prête (règles) ou hors connexion : on réessaiera au prochain changement.
+          if (!syncEnPanne.current) console.warn("suivi", e?.code || e);
+          syncEnPanne.current = true;
+          break;
+        }
+      }
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [commandes, clients, avis, paiementConfig, upsertCmd, upsertClient]);
+
+  // Côté gérant : un lien pour chaque client qui n'en a pas encore (une seule fois par fiche).
+  const jetonsDonnes = useRef(new Set());
+  useEffect(() => {
+    if (!gerant) return undefined;
+    const sans = (clients || []).filter((c) => c.id && !estJeton(c.jeton) && !jetonsDonnes.current.has(c.id)).slice(0, 50);
+    if (sans.length === 0) return undefined;
+    const t = setTimeout(() => {
+      sans.forEach((c) => {
+        jetonsDonnes.current.add(c.id);
+        upsertClient({ id: c.id, jeton: nouveauJeton() }).catch((e) => console.warn("jeton", e?.code || e));
+      });
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [gerant, clients, upsertClient]);
+
+  // Fiche client d'une commande (ou d'une entrée de la liste des clients).
+  function ficheDe(c) {
+    return clientDeCommande(clients, c) || trouverClient(clients, { nom: c.client || c.nom, tel: c.tel }) || null;
+  }
+
+  // Lien personnel d'un client (sa fiche) ; crée son jeton s'il n'en a pas encore.
+  function lienDeFiche(fiche) {
+    if (!fiche || !fiche.id) return null;
+    if (estJeton(fiche.jeton)) return lienSuivi(fiche.jeton);
+    const jeton = nouveauJeton();
+    upsertClient({ id: fiche.id, jeton }).catch(erreur);
+    return lienSuivi(jeton);
+  }
+
+  // Lien personnel du client d'une commande.
+  function lienPour(c) {
+    return lienDeFiche(ficheDe(c));
+  }
 
   function journal(type, detail) {
     upsertJournal({
@@ -154,7 +225,7 @@ export default function EspaceEmploye(props) {
       return maj;
     },
     relancer(c) {
-      ouvrirWhatsApp(c.tel, messageRelance(c));
+      ouvrirWhatsApp(c.tel, messageRelance(c, lienPour(c)));
       const maj = { ...c, relanceLe: Date.now() };
       upsertCmd(maj).catch(erreur);
       journal("relance", `${c.client} · ${c.id} · relancé sur WhatsApp`);
@@ -168,7 +239,47 @@ export default function EspaceEmploye(props) {
       journal("statut", `${c.client} · ${c.id} → Remis${raisonSansPaiement ? " SANS PAIEMENT : " + raisonSansPaiement : ""}`);
       return maj;
     },
+    lienPour,
+    lienDeFiche,
+    // Envoie au client son lien personnel sur WhatsApp (fiche = fiche client).
+    envoyerLien(fiche) {
+      const lien = lienDeFiche(fiche);
+      if (!lien) return false;
+      const ok = ouvrirWhatsApp(fiche.tel, messageLien(String(fiche.nom || "").split(" ")[0], lien));
+      journal("lien", `${fiche.nom} · lien de suivi envoyé`);
+      return ok;
+    },
+    // ── Demandes de l'appli client ──
+    demandeTraitee(d, commandeId) {
+      props.upsertDemande(demandeFermee(d, "traitee", { par, commandeId })).catch(erreur);
+      journal("demande", `${d.nom} · ${d.numero || ""} → commande ${commandeId}`);
+    },
+    refuserDemande(d, raison) {
+      props.upsertDemande(demandeFermee(d, "refusee", { par, raison })).catch(erreur);
+      journal("demande", `${d.nom} · ${d.numero || ""} refusée${raison ? " · " + raison : ""}`);
+      notifier("Demande retirée de la liste");
+    },
+    organiserLivraison(d) {
+      const c = commandes.find((x) => String(x.id) === String(d.commandeId));
+      if (!c) return null;
+      const maj = commandeAvecLivraison(c, d, par);
+      enregistrer(maj, c);
+      props.upsertDemande(demandeFermee(d, "traitee", { par, commandeId: c.id })).catch(erreur);
+      journal("livraison", `${c.client} · ${c.id} · livraison demandée par le client`);
+      notifier(`🛵 Livraison ajoutée au ticket ${c.id}`);
+      return maj;
+    },
     // ── Réservé au gérant ──
+    // Nouveau lien pour un client (l'ancien ne marche plus).
+    changerLien(fiche) {
+      const ancien = fiche.jeton;
+      const jeton = nouveauJeton();
+      upsertClient({ id: fiche.id, jeton, suiviHash: "" }).catch(erreur);
+      if (estJeton(ancien)) supprimerDoc("suivi", ancien).catch((e) => console.warn("suivi", e?.code || e));
+      journal("lien", `${fiche.nom} · nouveau lien de suivi (l'ancien ne marche plus)`);
+      notifier("🔗 Nouveau lien créé");
+      return lienSuivi(jeton);
+    },
     modifierCommande(c, champs) {
       const { commande, resume } = commandeModifiee(c, champs, par);
       upsertCmd(commande).catch(erreur);
@@ -233,6 +344,22 @@ export default function EspaceEmploye(props) {
   };
 
   const taches = useMemo(() => tachesAFaire(commandes), [commandes]);
+  const demandesAFaire = useMemo(() => demandesOuvertes(demandes), [demandes]);
+  const ouvertLe = useRef(Date.now());
+  const demandesVues = useRef(new Set());
+  useEffect(() => {
+    const nouvelles = demandesAFaire.filter((d) => !demandesVues.current.has(d.id) && msDe(d.creeLe) > ouvertLe.current - 60000);
+    demandesAFaire.forEach((d) => demandesVues.current.add(d.id));
+    if (nouvelles.length === 0) return;
+    const d = nouvelles[nouvelles.length - 1];
+    notifier(`📲 Nouvelle demande de ${d.type === "livraison" ? "livraison" : "ramassage"} : ${d.nom}`);
+    try {
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    } catch (e) {
+      // pas de vibreur : tant pis
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demandesAFaire]);
   const nbPrets = commandes.filter((c) => etapeDe(c) === "pret").length;
   const { journal: journalListe, clotures, produits } = props;
   const alertes = useMemo(
@@ -259,6 +386,7 @@ export default function EspaceEmploye(props) {
     ouvrirFiche: setFicheId,
     ouvrirGuide: () => setGuide(true),
     taches,
+    demandesAFaire,
     gerant,
     alertes,
     cible,
@@ -279,7 +407,7 @@ export default function EspaceEmploye(props) {
         )}
 
         {onglet === "accueil" && (gerant ? <TableauDeBord /> : <Accueil onDeconnexion={onDeconnexion} />)}
-        {onglet === "depot" && <Depot key={"depot"} />}
+        {onglet === "depot" && <Depot key={"depot" + (cible.demande ? cible.n : "")} />}
         {onglet === "atelier" && <Atelier etapeInitiale={cible.etape} key={"atelier" + (cible.etape ? cible.n : "")} />}
         {onglet === "remise" && <Remise commandeInitiale={remiseId} key={"remise" + (remiseId || "")} />}
         {onglet === "caisse" && !gerant && <Caisse />}
@@ -306,8 +434,8 @@ export default function EspaceEmploye(props) {
                 {o.icone}
               </span>
               {o.label}
-              {o.id === "accueil" && !gerant && taches.length > 0 && <span className="pastille">{taches.length}</span>}
-              {o.id === "accueil" && gerant && alertes.length > 0 && <span className="pastille">{alertes.length}</span>}
+              {o.id === "accueil" && !gerant && taches.length + demandesAFaire.length > 0 && <span className="pastille">{taches.length + demandesAFaire.length}</span>}
+              {o.id === "accueil" && gerant && alertes.length + demandesAFaire.length > 0 && <span className="pastille">{alertes.length + demandesAFaire.length}</span>}
               {o.id === "remise" && nbPrets > 0 && <span className="pastille" style={{ background: "#0e8f47" }}>{nbPrets}</span>}
             </button>
           ))}

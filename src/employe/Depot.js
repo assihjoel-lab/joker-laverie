@@ -8,30 +8,35 @@ import { ouvrirWhatsApp, messageDepot, messageInstructionsPaiement } from "../me
 import { resteAPayer } from "../metier/paiements";
 import { DELAIS, LIVRAISONS, MODES_PAIEMENT, REMARQUES, SOURCES_CLIENT, FRAIS_LIVRAISON_DEFAUT, FLOOZ_DEFAUT, TMONEY_DEFAUT, labelMode } from "../metier/constantes";
 import { fmt, francs, quand, telValide, chiffres } from "../metier/format";
+import { depuisDemande } from "../metier/demandes";
+import { avecJeton, lienSuivi } from "../metier/suivi";
 
 const ETAPES_DEPOT = ["Client", "Articles", "Délai", "Paiement"];
 
 export default function Depot() {
-  const { clients, commandes, tarifs, promos, rewards, employe, paiementConfig, upsertCmd, upsertClient, actions, aller, notifier } = useEspace();
+  const { clients, commandes, tarifs, promos, rewards, employe, paiementConfig, upsertCmd, upsertClient, actions, aller, notifier, cible } = useEspace();
+  // Dépôt ouvert depuis une demande de ramassage de l'appli client : tout est pré-rempli.
+  const demande = cible?.demande || null;
+  const [pre] = useState(() => (demande ? depuisDemande(demande, { clients, tarifs }) : null));
   const [etape, setEtape] = useState(0);
   // Client
   const [recherche, setRecherche] = useState("");
-  const [existant, setExistant] = useState(null);
-  const [nouveau, setNouveau] = useState(false);
-  const [nom, setNom] = useState("");
-  const [tel, setTel] = useState("");
-  const [source, setSource] = useState("");
-  const [codeParrain, setCodeParrain] = useState("");
+  const [existant, setExistant] = useState(pre?.existant || null);
+  const [nouveau, setNouveau] = useState(!!pre && !pre.existant);
+  const [nom, setNom] = useState(pre?.nom || "");
+  const [tel, setTel] = useState(pre?.tel || "");
+  const [source, setSource] = useState(pre?.source || "");
+  const [codeParrain, setCodeParrain] = useState(pre?.codeParrain || "");
   // Articles
-  const [lignes, setLignes] = useState([]);
+  const [lignes, setLignes] = useState(pre?.lignes || []);
   const [nbPieces, setNbPieces] = useState("0");
   const [poches, setPoches] = useState(false);
   const [note, setNote] = useState("");
   // Délai et livraison
   const [delai, setDelai] = useState("4h");
-  const [livraison, setLivraison] = useState(null);
-  const [adresse, setAdresse] = useState("");
-  const [fraisLiv, setFraisLiv] = useState(String(FRAIS_LIVRAISON_DEFAUT));
+  const [livraison, setLivraison] = useState(pre ? pre.livraison : null);
+  const [adresse, setAdresse] = useState(pre?.adresse || "");
+  const [fraisLiv, setFraisLiv] = useState(pre?.fraisLiv || String(FRAIS_LIVRAISON_DEFAUT));
   // Paiement
   const [typePaiement, setTypePaiement] = useState("retrait");
   const [mode, setMode] = useState("cash");
@@ -40,6 +45,7 @@ export default function Depot() {
   // Fin
   const [creation, setCreation] = useState(false);
   const [cree, setCree] = useState(null);
+  const [lien, setLien] = useState(null);
   const haut = useRef(null);
   const derniereLigne = useRef(null);
   const nbLignesAvant = useRef(0);
@@ -157,7 +163,11 @@ export default function Depot() {
         employe,
       });
       await upsertCmd(c);
-      upsertClient(clientApresDepot(existant, c, { nom, tel, source: parrainage ? "parrainage" : source })).catch(console.error);
+      // La fiche reçoit son lien personnel (jeton) dès le premier dépôt.
+      const fiche = avecJeton(clientApresDepot(existant, c, { nom, tel, source: parrainage ? "parrainage" : source }));
+      upsertClient(fiche).catch(console.error);
+      setLien(lienSuivi(fiche.jeton));
+      if (demande) actions.demandeTraitee(demande, c.id);
       if (parrainage) upsertClient(parrainApresDepot(parrain, nom.trim(), c.date)).catch(console.error);
       actions.journal("commande", `${c.client} · ${c.id} · ${fmt(c.total)} F`);
       if (montantPaye > 0) actions.journal("paiement", `${c.client} · ${c.id} · ${fmt(montantPaye)} F · ${labelMode(mode)}${typePaiement === "acompte" ? " (acompte)" : ""}`);
@@ -195,15 +205,15 @@ export default function Depot() {
         </Carte>
         <div className="ej-pile">
           {cree.tel && (
-            <Bouton variante="wa" onClick={() => ouvrirWhatsApp(cree.tel, messageDepot(cree))}>
+            <Bouton variante="wa" onClick={() => ouvrirWhatsApp(cree.tel, messageDepot(cree, lien))}>
               💬 Envoyer le ticket sur WhatsApp
             </Bouton>
           )}
           <div className="ej-rangee">
-            <Bouton variante="secondaire" onClick={() => imprimerTicket(cree, "58mm")}>
+            <Bouton variante="secondaire" onClick={() => imprimerTicket(cree, "58mm", lien)}>
               🖨️ Ticket 58 mm
             </Bouton>
-            <Bouton variante="secondaire" onClick={() => imprimerTicket(cree, "80mm")}>
+            <Bouton variante="secondaire" onClick={() => imprimerTicket(cree, "80mm", lien)}>
               🖨️ Ticket 80 mm
             </Bouton>
           </div>
@@ -225,6 +235,14 @@ export default function Depot() {
         <p className="ej-doux ej-petit ej-gras" style={{ marginBottom: 14 }}>
           Étape {etape + 1} sur 4 : {ETAPES_DEPOT[etape]}
         </p>
+        {demande && (
+          <Carte className="attention">
+            <p className="ej-gras">📲 Demande de ramassage {demande.numero || ""}</p>
+            <p className="ej-petit">
+              Tout est rempli avec ce que le client a envoyé. Vérifie, puis pèse le linge : les poids du client ne sont qu'une estimation.
+            </p>
+          </Carte>
+        )}
 
         {/* ── 1. CLIENT ── */}
         {etape === 0 && (

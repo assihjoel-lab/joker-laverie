@@ -1,11 +1,17 @@
 // Données fixes de la boutique. Les valeurs modifiables par le gérant
 // (tarifs, numéros Flooz / T-Money, récompenses…) restent dans Firestore (collection "config").
 
+// En démo, les liens clients pointent vers la démo (mêmes données, même navigateur).
+const DEMO = process.env.REACT_APP_DEMO === "1" && typeof window !== "undefined";
+
 export const BOUTIQUE = {
   nom: "JOKER LAVERIE & SERVICE",
   adresse: "Agoè-Cacavéli, 2ème von après Bâtir, Lomé",
   ville: "Lomé, Togo",
-  appClient: "https://joker-client.vercel.app/",
+  telWhatsApp: "22879621085",
+  // Adresse de l'appli boutique ; l'appli client est à origine + "/c".
+  origine: DEMO ? window.location.origin : "https://joker-laverie.vercel.app",
+  appClient: (DEMO ? window.location.origin : "https://joker-laverie.vercel.app") + "/c",
 };
 
 export const FLOOZ_DEFAUT = "+22879621085";

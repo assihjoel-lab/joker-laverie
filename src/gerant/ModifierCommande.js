@@ -49,7 +49,7 @@ export default function ModifierCommande({ c, onFermer }) {
         </Carte>
         <div className="ej-pile">
           {telValide(fini.tel) && (
-            <Bouton variante="wa" onClick={() => ouvrirWhatsApp(fini.tel, messageModification(fini))}>
+            <Bouton variante="wa" onClick={() => ouvrirWhatsApp(fini.tel, messageModification(fini, actions.lienPour(fini)))}>
               💬 Prévenir le client sur WhatsApp
             </Bouton>
           )}

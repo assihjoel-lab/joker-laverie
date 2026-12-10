@@ -4920,6 +4920,9 @@ export default function App(){
  const [journal,        upsertJournal,      _rmJournal,    jourReady] = useFireCollection("journal",  []);
   const [produits,       upsertProduit,      removeProduit, prodReady] = useFireCollection("produits", []);
   const [stockMvts,      upsertStockMvt,     _rmStockMvt,   stockReady]= useFireCollection("stockMvts", []);
+  // Étape 2 : demandes et avis envoyés par l'appli client (lus par l'équipe seulement).
+  const [demandes,       upsertDemande]                                = useFireCollection("demandes", []);
+  const [avisRecus]                                                    = useFireCollection("avis", []);
   const [showLogin,       setShowLogin]       = useState(false);
   const [employeActifApp, setEmployeActifApp] = useState(null);
   // Gérant : rubrique de l'ancien tableau de bord ouverte (null = nouveau côté gérant).
@@ -4991,6 +4994,7 @@ export default function App(){
         depenses={depenses} upsertDepense={upsertDepense}
         clotures={clotures} upsertCloture={upsertCloture}
         upsertJournal={upsertJournal}
+        demandes={demandes} upsertDemande={upsertDemande} avis={avisRecus}
         onDeconnexion={()=>setEmployeActifApp(null)}
       />
     );
@@ -5043,6 +5047,7 @@ export default function App(){
       produits={produits} upsertProduit={upsertProduit} removeProduit={removeProduit}
       stockMvts={stockMvts}
       upsertStockMvt={upsertStockMvt}
+      demandes={demandes} upsertDemande={upsertDemande} avis={avisRecus}
       onAncienEcran={(t)=>{ setAncienEcran(t||"home"); window.scrollTo(0,0); }}
       onDeconnexion={handleLogout}
     />

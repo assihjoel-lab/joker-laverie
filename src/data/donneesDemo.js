@@ -6,6 +6,11 @@ import { ajouterPaiement, encaissementsDuJour, totauxParMode, depensesDuJour, ca
 import { dateCourte, jourISO, dateDeJourISO } from "../metier/format";
 import { codeClient } from "../metier/calculs";
 import { labelMode } from "../metier/constantes";
+import { suivisAMettreAJour, avisACopier } from "../metier/suivi";
+import { demandeRamassage, demandeLivraison } from "../metier/demandes";
+
+// Lien personnel de démo, toujours le même : /c/DemoAkossiwaSuiviJoker20, etc.
+const jetonDemo = (nom) => ("Demo" + nom.split(" ")[0].normalize("NFD").replace(/[^A-Za-z]/g, "") + "SuiviJoker2026").slice(0, 24);
 
 const TARIFS = [
   { id: 1, label: "Lavage + séchage + pliage", prix: 800, type: "kg" },
@@ -77,6 +82,8 @@ export function donneesDemo(maintenant) {
       totalDepense: 0,
       codeClient: code,
       source: "bouche",
+      // L'ancien client n'a pas encore de lien : il en reçoit un à l'ouverture de l'appli gérant.
+      ...(c.ancien ? {} : { jeton: jetonDemo(c.nom) }),
     };
   });
   const clientDe = (nom) => Object.values(clients).find((c) => c.nom === nom);
@@ -274,6 +281,34 @@ export function donneesDemo(maintenant) {
 
   const jour = jourISO(maintenant);
 
+  // ── Appli client : demandes en attente, un avis pas encore recopié, fiches de suivi ──
+  const demandes = {};
+  {
+    const d = demandeRamassage(
+      { nom: "Ama Koffi", tel: "+228 93 00 00 08", adresse: "https://maps.google.com/?q=6.2172,1.1891 (±15m)", panier: [{ tarifId: 1, poids: "5" }, { tarifId: 4, qte: 4 }], codeParrain: clientDe("Akossiwa Mensah").codeClient, source: "parrainage", numero: "RAM-4821" },
+      TARIFS
+    );
+    demandes.dem_demo1 = { ...d, id: "dem_demo1", creeLe: now - 40 * 60000 };
+    const pret = Object.values(commandes).find((c) => c.client === "Akossiwa Mensah" && c.statut === "Prêt");
+    if (pret) {
+      const l = demandeLivraison({ commandeId: pret.id, livraison: "recuperation", nom: "Akossiwa", tel: "+228 90 00 00 01", adresse: "Agoè Nyivé, près de l'église", numero: "LIV-2290" });
+      demandes.dem_demo2 = { ...l, id: "dem_demo2", creeLe: now - 15 * 60000 };
+    }
+  }
+  const avis = {};
+  {
+    const remise = Object.values(commandes).find((c) => c.client === "Komi Agbeko" && c.remisLe && c.remisLe > now - 30 * H);
+    if (remise) avis[remise.id] = { id: remise.id, jeton: clientDe("Komi Agbeko").jeton, note: 4, commentaire: "Bien, mais j'ai attendu au comptoir.", creeLe: now - 3 * H };
+    avisACopier(Object.values(commandes), Object.values(avis)).forEach((c) => {
+      commandes[c.id] = c;
+    });
+  }
+  const suivi = {};
+  suivisAMettreAJour({ clients: Object.values(clients), commandes: Object.values(commandes), avis: Object.values(avis), paiement: { flooz: "+22879621085", tmoney: "+22893643596" }, maintenant }).forEach((sv) => {
+    suivi[sv.jeton] = sv.contenu;
+    clients[sv.fiche.id] = { ...clients[sv.fiche.id], suiviHash: sv.hash };
+  });
+
   // ── Dépenses des jours passés ──
   const depenses = {
     dep_demo1: { id: "dep_demo1", libelle: "Savon de Marseille", montant: 1500, categorie: "Fournitures", date: dateCourte(maintenant), dateISO: jour, ts: now - 3 * H, employeNom: "Sara" },
@@ -374,7 +409,13 @@ export function donneesDemo(maintenant) {
       promo_fin: { id: "promo_fin", label: "Fin d'année", remise: 10, cible: "tous", dateDebut: jourISO(new Date(debutDuJour(5))), dateFin: jourISO(new Date(debutDuJour(-25))), actif: true, createdAt: dateCourte(new Date(debutDuJour(5))) },
       promo_rentree: { id: "promo_rentree", label: "Rentrée", remise: 15, cible: "tous", dateDebut: jourISO(new Date(debutDuJour(95))), dateFin: jourISO(new Date(debutDuJour(80))), actif: true, createdAt: dateCourte(new Date(debutDuJour(95))) },
     },
-    friperie: {},
+    friperie: {
+      fr_demo1: { id: "fr_demo1", nom: "Chemise en lin", taille: "L", etat: "Très bon état", prix: 3500, emoji: "👔" },
+      fr_demo2: { id: "fr_demo2", nom: "Robe en wax", taille: "M", etat: "Comme neuve", prix: 6000, emoji: "👗" },
+    },
+    suivi,
+    demandes,
+    avis,
     clotures,
     cloturesMensuelles: {},
     ventesFriperie: {},

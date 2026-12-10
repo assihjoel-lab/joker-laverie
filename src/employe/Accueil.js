@@ -3,6 +3,7 @@ import { useEspace, Bouton, Carte, Section, Vide } from "./ui";
 import { etapeDe, estEnCours } from "../metier/etapes";
 import { nonPayees } from "../metier/commandes";
 import { dateLongue } from "../metier/format";
+import Demandes from "./Demandes";
 
 const ICONES = { retard: "⏰", livraison: "🛵", poids: "⚖️", aujourdhui: "🕑", relance: "📣" };
 
@@ -63,6 +64,8 @@ export default function Accueil({ onDeconnexion }) {
             <span>pas encore payés</span>
           </button>
         </div>
+
+        <Demandes />
 
         <Section titre="À faire maintenant">
           {taches.length === 0 && <Vide icone="✅">Rien d'urgent. Bon travail !</Vide>}

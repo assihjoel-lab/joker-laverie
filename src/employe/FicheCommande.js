@@ -6,6 +6,7 @@ import ModifierCommande from "../gerant/ModifierCommande";
 import { remarquesDe } from "./CarteCommande";
 import { ETAPES, etapeDe, etapeSuivante, infoEtape } from "../metier/etapes";
 import { lignesDe, montantLigne, estAuKilo } from "../metier/calculs";
+import { noteClient, commentaireClient, clientDeCommande } from "../metier/commandes";
 import { paiementsDe, resteAPayer } from "../metier/paiements";
 import { imprimerTicket } from "../metier/tickets";
 import { ouvrirWhatsApp, messageDepot, messagePret, messageInstructionsPaiement } from "../metier/messages";
@@ -13,7 +14,9 @@ import { MODES_PAIEMENT, FLOOZ_DEFAUT, TMONEY_DEFAUT, labelMode, labelLivraison 
 import { francs, quand, heure, telValide, telInternational } from "../metier/format";
 
 export default function FicheCommande({ c, onFermer }) {
-  const { actions, livreurs, aller, gerant } = useEspace();
+  const { actions, livreurs, aller, gerant, clients } = useEspace();
+  const avis = noteClient(c);
+  const fiche = clientDeCommande(clients, c);
   const etape = etapeDe(c);
   const suivante = etapeSuivante(etape);
   const [pourPret, setPourPret] = useState(false);
@@ -56,9 +59,14 @@ export default function FicheCommande({ c, onFermer }) {
             <a className="ej-btn secondaire petit" href={`tel:+${telInternational(c.tel)}`} style={{ textDecoration: "none" }}>
               📞 Appeler
             </a>
-            <Bouton variante="wa" petit onClick={() => ouvrirWhatsApp(c.tel, etape === "pret" ? messagePret(c) : messageDepot(c))}>
+            <Bouton variante="wa" petit onClick={() => ouvrirWhatsApp(c.tel, etape === "pret" ? messagePret(c, actions.lienPour(c)) : messageDepot(c, actions.lienPour(c)))}>
               💬 WhatsApp
             </Bouton>
+            {fiche && (
+              <Bouton variante="secondaire" petit onClick={() => actions.envoyerLien(fiche)}>
+                🔗 Envoyer son lien
+              </Bouton>
+            )}
           </div>
         )}
       </Carte>
@@ -212,24 +220,24 @@ export default function FicheCommande({ c, onFermer }) {
         </Section>
       )}
 
-      {typeof c.note === "number" && (
+      {avis !== null && (
         <Section titre="Avis du client">
-          <Carte className={c.note <= 2 ? "alerte" : c.note === 3 ? "attention" : "ok"}>
-            <p className="ej-avis-etoiles" aria-label={`${c.note} sur 5`}>
-              {"★".repeat(c.note)}
-              {"☆".repeat(Math.max(0, 5 - c.note))}
+          <Carte className={avis <= 2 ? "alerte" : avis === 3 ? "attention" : "ok"}>
+            <p className="ej-avis-etoiles" aria-label={`${avis} sur 5`}>
+              {"★".repeat(avis)}
+              {"☆".repeat(Math.max(0, 5 - avis))}
             </p>
-            {c.commentaire && <p style={{ marginTop: 6, fontStyle: "italic" }}>« {c.commentaire} »</p>}
+            {commentaireClient(c) && <p style={{ marginTop: 6, fontStyle: "italic" }}>« {commentaireClient(c)} »</p>}
           </Carte>
         </Section>
       )}
 
       <Section titre="Ticket">
         <div className="ej-rangee">
-          <Bouton variante="secondaire" petit onClick={() => imprimerTicket(c, "58mm")}>
+          <Bouton variante="secondaire" petit onClick={() => imprimerTicket(c, "58mm", actions.lienPour(c))}>
             🖨️ 58 mm
           </Bouton>
-          <Bouton variante="secondaire" petit onClick={() => imprimerTicket(c, "80mm")}>
+          <Bouton variante="secondaire" petit onClick={() => imprimerTicket(c, "80mm", actions.lienPour(c))}>
             🖨️ 80 mm
           </Bouton>
         </div>

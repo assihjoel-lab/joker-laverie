@@ -3,16 +3,21 @@ rules_version = '2';
 // ─────────────────────────────────────────────────────────────────────────────
 // JOKER Laverie — règles Firestore, ÉTAPE 2 (cible finale)
 //
-// NE PAS PUBLIER avant que l'appli client (joker-client) soit réécrite : elle doit
-// lire uniquement « suivi/{jeton} » et écrire uniquement dans « demandes » et
-// « avis » (voir SECURITE.md, étape 2).
+// À publier seulement quand l'ancienne appli joker-client renvoie vers la nouvelle
+// (adresse /c), qui lit uniquement « suivi/{jeton} » et écrit uniquement dans
+// « demandes » et « avis » (voir SECURITE.md, étape 2).
 //
-// Différence avec l'étape 1 : plus personne hors de l'équipe ne lit les
-// commandes ni les fiches clients.
+// Différence avec la transition : plus personne hors de l'équipe ne lit les
+// commandes ni les fiches clients, et plus personne ne les écrit.
 // ─────────────────────────────────────────────────────────────────────────────
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ── Qui est qui ──
+    // Les rôles se donnent à la main dans la console Firebase :
+    //   collection "roles", document = UID du compte, champ role = "gerant" ou "comptoir".
+    // Un compte Firebase sans document dans "roles" n'a AUCUN droit : n'importe qui
+    // sur Internet peut se créer un compte, donc "être connecté" ne suffit pas.
     function connecte() {
       return request.auth != null;
     }
@@ -25,74 +30,95 @@ service cloud.firestore {
     function equipe() {
       return connecte() && monRole() in ["gerant", "comptoir"];
     }
+    // La modification ne touche que ces champs.
     function seulement(champs) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(champs);
     }
+
+    // ── Appli client (adresse /c, sans compte) : elle ne lit que « suivi/{jeton} » ──
     function texte(v, max) {
       return v is string && v.size() <= max;
     }
 
-    // ── Ce que le public peut envoyer (appli client, sans compte) ──
-
-    // Demande de ramassage : la boutique la lit puis crée elle-même la vraie commande.
+    // Demande envoyée par l'appli client : ramassage à domicile (avec les services
+    // choisis) ou livraison d'une commande prête. La boutique appelle le client,
+    // puis crée elle-même la vraie commande. Jamais d'argent, jamais de points.
     function demandeValide() {
       let d = request.resource.data;
-      return d.keys().hasOnly(["nom", "tel", "adresse", "panier", "totalEstime", "codeParrain",
-                               "codeClient", "source", "statut", "creeLe"])
-        && d.keys().hasAll(["nom", "tel", "adresse", "panier", "statut", "creeLe"])
-        && texte(d.nom, 80) && d.nom.size() > 0
+      return d.keys().hasOnly(["type", "numero", "nom", "tel", "adresse", "panier", "totalEstime",
+                               "codeParrain", "codeClient", "source", "statut", "commandeId",
+                               "livraison", "creeLe"])
+        && d.keys().hasAll(["type", "numero", "nom", "tel", "adresse", "panier", "statut", "creeLe"])
+        && d.type in ["ramassage", "livraison"]
+        && d.numero is string && d.numero.matches("(RAM|LIV)-[0-9]{4}")
+        && texte(d.nom, 80) && d.nom.size() >= 2
         && texte(d.tel, 30) && d.tel.size() >= 8
-        && texte(d.adresse, 300)
+        && texte(d.adresse, 300) && d.adresse.size() >= 3
         && d.panier is list && d.panier.size() <= 20
-        && d.get("totalEstime", 0) is number && d.get("totalEstime", 0) <= 500000
+        && d.get("totalEstime", 0) is number
+        && d.get("totalEstime", 0) >= 0
+        && d.get("totalEstime", 0) <= 500000
         && texte(d.get("codeParrain", ""), 20)
         && texte(d.get("codeClient", ""), 20)
         && texte(d.get("source", ""), 30)
+        && texte(d.get("commandeId", ""), 20)
+        && d.get("livraison", "recuperation") in ["recuperation", "les-deux"]
         && d.statut == "nouvelle"
-        && d.creeLe == request.time; // l'appli doit envoyer serverTimestamp()
+        && d.creeLe == request.time; // l'appli envoie serverTimestamp()
     }
 
-    // Avis sur une commande terminée.
-    function avisValide() {
+    // Avis sur une commande : un seul par commande (document = numéro du ticket),
+    // et seulement par quelqu'un qui a le lien du client à qui appartient ce ticket.
+    function suiviDe(jeton) {
+      return /databases/$(database)/documents/suivi/$(jeton);
+    }
+    function avisClientValide(commandeId) {
       let d = request.resource.data;
-      return d.keys().hasOnly(["commandeId", "note", "commentaire", "creeLe"])
-        && texte(d.commandeId, 20)
+      return d.keys().hasOnly(["jeton", "note", "commentaire", "creeLe"])
+        && d.jeton is string && d.jeton.size() >= 20 && d.jeton.size() <= 64
         && d.note is int && d.note >= 1 && d.note <= 5
         && texte(d.get("commentaire", ""), 500)
-        && d.creeLe == request.time;
+        && d.creeLe == request.time
+        && exists(suiviDe(d.jeton))
+        && commandeId in get(suiviDe(d.jeton)).data.get("ids", []);
     }
 
-    match /roles/{uid} {
-      allow get: if connecte() && request.auth.uid == uid;
-    }
-
-    // ── Suivi client : une fiche publique minimale par client ──
-    // Le nom du document est un jeton secret et long (au moins 20 caractères), mis dans
-    // le QR code du ticket et dans le lien WhatsApp. On peut lire une fiche si on a son
-    // jeton, mais jamais lister les fiches.
+    // Fiche de suivi : une par client, au nom d'un jeton secret et long (24 caractères),
+    // mis dans le QR code du ticket et dans les messages WhatsApp. On la lit si on a
+    // son jeton, mais personne ne peut lister les fiches. Seule la boutique les écrit.
     match /suivi/{jeton} {
       allow get: if jeton.size() >= 20;
       allow write: if equipe();
     }
     match /demandes/{id} {
       allow create: if demandeValide();
-      allow read, update, delete: if equipe();
+      allow read, update: if equipe();
+      allow delete: if gerant();
     }
-    match /avis/{id} {
-      allow create: if avisValide();
+    match /avis/{commandeId} {
+      allow create: if avisClientValide(commandeId);
       allow read: if equipe();
       allow delete: if gerant();
     }
 
+    // ── Rôles : chacun peut lire le sien, personne ne peut les écrire depuis une appli ──
+    match /roles/{uid} {
+      allow get: if connecte() && request.auth.uid == uid;
+    }
+
     // ── Réglages ──
     match /config/{docId} {
+      // Public : prix, cadeaux fidélité, boutique ouverte ou fermée (appli client, vitrine).
       allow read: if docId in ["tarifs", "rewards", "statut"];
+      // Équipe : numéros de paiement et compteur de tickets.
       allow read: if equipe() && docId in ["paiements", "compteurTickets"];
+      // Le comptoir fait avancer le compteur de tickets, jamais en arrière.
       allow create, update: if equipe()
         && docId == "compteurTickets"
         && request.resource.data.keys().hasOnly(["n"])
         && request.resource.data.n is int
         && (resource == null || request.resource.data.n > resource.data.n);
+      // Gérant : tout, y compris pin, adminPw, objectif, tarifs, numéros Flooz / T-Money.
       allow read, write: if gerant();
     }
 
@@ -124,16 +150,18 @@ service cloud.firestore {
     }
     match /clotures/{id} {
       allow read: if equipe();
+      // Une seule clôture par jour, et l'employé ne peut plus la modifier ensuite.
       allow create: if equipe() && id == "clo_" + request.resource.data.dateISO;
       allow update, delete: if gerant();
     }
 
+    // ── Journal : l'équipe ajoute, seul le gérant lit ; personne ne réécrit l'histoire ──
     match /journal/{id} {
       allow create: if equipe();
       allow read, delete: if gerant();
     }
 
-    // ── Vitrine et promotions ──
+    // ── Vitrine et promotions (publiques en lecture) ──
     match /friperie/{id} {
       allow read: if true;
       allow write: if gerant();
@@ -156,5 +184,7 @@ service cloud.firestore {
     match /stockMvts/{id} {
       allow read, write: if gerant();
     }
+
+    // Tout ce qui n'est pas listé ci-dessus est interdit.
   }
 }

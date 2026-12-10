@@ -20,6 +20,7 @@ import {
 } from "../metier/gestion";
 import { francs, heure, jourISO, dateLongue, dateDeJourISO } from "../metier/format";
 import { iconeJournal } from "./Journal";
+import Demandes from "../employe/Demandes";
 
 export default function TableauDeBord() {
   const { commandes, depenses, clotures, journal, objectifJour, statutLaverie, saveStatutLaverie, taches, alertes, aller, ouvrirFiche, ouvrirGuide, actions, onDeconnexion, notifier } = useEspace();
@@ -92,6 +93,8 @@ export default function TableauDeBord() {
       </header>
 
       <div className="ej-page">
+        <Demandes />
+
         {/* ── À regarder ── */}
         <div className="ej-bloc-titre">
           <h2>À regarder</h2>

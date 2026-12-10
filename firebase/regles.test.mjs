@@ -4,10 +4,11 @@ import { readFileSync } from "node:fs";
 import { before, after, beforeEach, describe, it } from "node:test";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import {
-  doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, runTransaction, serverTimestamp,
+  addDoc, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, runTransaction, serverTimestamp,
 } from "firebase/firestore";
 
 const JETON = "k7Qm2vX9pLr4Tz8wNc3H"; // 20 caractères
+const JETON2 = "Zp4Lr8Tq2Wx6Nc9Hk3Mv7Bd"; // un autre client
 
 // Données présentes avant chaque test (écrites sans règles).
 async function remplir(env) {
@@ -36,7 +37,10 @@ async function remplir(env) {
     await ecrire("promos/p1", { id: "p1", label: "Promo", pct: 10 });
     await ecrire("produits/p1", { id: "p1", nom: "Lessive", stock: 4 });
     await ecrire("cloturesMensuelles/m1", { id: "m1" });
-    await ecrire("suivi/" + JETON, { prenom: "Akossiwa", points: 140, commandes: [] });
+    await ecrire("commandes/JK-002", { id: "JK-002", client: "Komi", total: 2000, statut: "Récupéré", paiementConfirme: true });
+    await ecrire("suivi/" + JETON, { v: 1, prenom: "Akossiwa", points: 140, ids: ["JK-001"], commandes: [{ id: "JK-001", etape: "remis" }] });
+    await ecrire("suivi/" + JETON2, { v: 1, prenom: "Komi", points: 20, ids: ["JK-002", "JK-003"], commandes: [] });
+    await ecrire("avis/a1", { jeton: JETON, note: 4, commentaire: "" });
     await ecrire("demandes/d1", { nom: "Edem", statut: "nouvelle" });
   });
 }
@@ -58,24 +62,31 @@ const ramassage = (id, extra = {}) => ({
   paiementConfirme: false, codeClient: "CLI-KOF0099", fraisLiv: 500, poidsStatut: "estimated", ...extra,
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-describe("Étape 1 (transition)", () => {
-  let env;
-  let b;
-  before(async () => {
-    env = await initializeTestEnvironment({
-      projectId: "demo-joker-etape1",
-      firestore: { rules: readFileSync(new URL("./firestore.rules", import.meta.url), "utf8") },
+// Un groupe de tests pour un fichier de règles, sur sa propre base d'essai vide.
+// Les groupes tournent l'un après l'autre : « b » est celui du groupe en cours.
+let b;
+function suite(titre, fichier, contenu) {
+  describe(titre, () => {
+    let env;
+    before(async () => {
+      env = await initializeTestEnvironment({
+        projectId: "demo-joker-" + fichier.replace(/[^a-z0-9]/gi, "-").toLowerCase(),
+        firestore: { rules: readFileSync(new URL("./" + fichier, import.meta.url), "utf8") },
+      });
     });
+    after(() => env.cleanup());
+    beforeEach(async () => {
+      await env.clearFirestore();
+      await remplir(env);
+      b = bases(env);
+    });
+    contenu();
   });
-  after(() => env.cleanup());
-  beforeEach(async () => {
-    await env.clearFirestore();
-    await remplir(env);
-    b = bases(env);
-  });
+}
 
-  describe("public (sans compte)", () => {
+// ── Ancienne appli client (joker-client) : étape 1 et transition ──
+function ancienneAppliClient() {
+  describe("public, ancienne appli client", () => {
     it("lit tarifs, cadeaux, statut, friperie, promos", async () => {
       await assertSucceeds(getDoc(doc(b.publique, "config/tarifs")));
       await assertSucceeds(getDoc(doc(b.publique, "config/rewards")));
@@ -141,6 +152,10 @@ describe("Étape 1 (transition)", () => {
     });
   });
 
+}
+
+// ── Équipe (comptoir et gérant) et comptes sans rôle : pareil à chaque étape ──
+function equipe() {
   describe("compte sans rôle (créé par un inconnu)", () => {
     it("n'a pas plus de droits que le public", async () => {
       await assertFails(getDocs(collection(b.inconnu, "employes")));
@@ -221,64 +236,149 @@ describe("Étape 1 (transition)", () => {
       await assertFails(setDoc(doc(b.gerant, "roles/inconnu1"), { role: "comptoir" }));
     });
   });
-});
+}
 
-// ─────────────────────────────────────────────────────────────────────────────
-describe("Étape 2 (cible finale)", () => {
-  let env;
-  let b;
-  before(async () => {
-    env = await initializeTestEnvironment({
-      projectId: "demo-joker-etape2",
-      firestore: { rules: readFileSync(new URL("./firestore.etape2.rules", import.meta.url), "utf8") },
+// ── Nouvelle appli client (/c) : transition et étape 2 ──
+const demandeRamassage = (extra = {}) => ({
+  type: "ramassage", numero: "RAM-4821", nom: "Kofi", tel: "+228 90000099", adresse: "Baguida",
+  panier: [{ tarifId: 1, label: "Lavage", prix: 800, type: "kg", poids: 3, qte: 1 }], totalEstime: 2900,
+  codeParrain: "", codeClient: "", source: "reseaux", statut: "nouvelle", creeLe: serverTimestamp(), ...extra,
+});
+const demandeLivraison = (extra = {}) => ({
+  type: "livraison", numero: "LIV-1000", commandeId: "JK-001", livraison: "recuperation", nom: "Akossiwa",
+  tel: "+228 90000001", adresse: "Agoè", panier: [], codeClient: "CLI-AKO0001", statut: "nouvelle",
+  creeLe: serverTimestamp(), ...extra,
+});
+const avis = (extra = {}) => ({ jeton: JETON, note: 5, commentaire: "Top", creeLe: serverTimestamp(), ...extra });
+const sans = (o, cle) => {
+  const c = { ...o };
+  delete c[cle];
+  return c;
+};
+
+function appliClient() {
+  describe("appli client (/c)", () => {
+    it("lit sa fiche de suivi avec son lien, sans pouvoir lister ni écrire les fiches", async () => {
+      await assertSucceeds(getDoc(doc(b.publique, "suivi/" + JETON)));
+      await assertSucceeds(getDoc(doc(b.publique, "suivi/" + "A".repeat(24)))); // lien changé : fiche absente, pas d'erreur
+      await assertFails(getDoc(doc(b.publique, "suivi/JK-001")));
+      await assertFails(getDocs(collection(b.publique, "suivi")));
+      await assertFails(setDoc(doc(b.publique, "suivi/" + JETON), { points: 9999 }, { merge: true }));
+      await assertFails(deleteDoc(doc(b.publique, "suivi/" + JETON)));
+    });
+    it("envoie une demande de ramassage ou de livraison", async () => {
+      await assertSucceeds(addDoc(collection(b.publique, "demandes"), demandeRamassage()));
+      await assertSucceeds(addDoc(collection(b.publique, "demandes"), demandeLivraison()));
+      await assertSucceeds(addDoc(collection(b.publique, "demandes"), demandeLivraison({ livraison: "les-deux" })));
+      await assertSucceeds(addDoc(collection(b.publique, "demandes"), sans(demandeRamassage(), "source")));
+    });
+    it("refuse une demande trafiquée", async () => {
+      const refus = [
+        demandeRamassage({ statut: "traitee" }),
+        demandeRamassage({ total: 0 }),
+        demandeRamassage({ paiementConfirme: true }),
+        demandeRamassage({ creeLe: new Date(2020, 0, 1) }),
+        demandeRamassage({ type: "commande" }),
+        demandeRamassage({ numero: "JK-001" }),
+        demandeRamassage({ nom: "" }),
+        demandeRamassage({ tel: "123" }),
+        demandeRamassage({ adresse: "x".repeat(301) }),
+        demandeRamassage({ panier: Array.from({ length: 21 }, () => ({ tarifId: 1 })) }),
+        demandeRamassage({ totalEstime: 9999999 }),
+        demandeRamassage({ codeParrain: "x".repeat(21) }),
+        demandeLivraison({ livraison: "depot" }),
+        sans(demandeRamassage(), "creeLe"),
+        sans(demandeRamassage(), "numero"),
+      ];
+      for (const d of refus) await assertFails(addDoc(collection(b.publique, "demandes"), d));
+    });
+    it("ne relit, ne modifie ni n'efface les demandes", async () => {
+      await assertFails(getDocs(collection(b.publique, "demandes")));
+      await assertFails(getDoc(doc(b.publique, "demandes/d1")));
+      await assertFails(updateDoc(doc(b.publique, "demandes/d1"), { statut: "traitee" }));
+      await assertFails(deleteDoc(doc(b.publique, "demandes/d1")));
+    });
+    it("laisse un seul avis, seulement sur un ticket de son lien", async () => {
+      await assertSucceeds(setDoc(doc(b.publique, "avis/JK-001"), avis()));
+      await assertFails(setDoc(doc(b.publique, "avis/JK-001"), avis({ note: 1 }))); // déjà donné
+      await assertFails(setDoc(doc(b.publique, "avis/JK-002"), avis())); // ticket d'un autre client
+      await assertSucceeds(setDoc(doc(b.publique, "avis/JK-002"), avis({ jeton: JETON2 })));
+      await assertFails(setDoc(doc(b.publique, "avis/JK-003"), avis({ jeton: "B".repeat(24) }))); // lien inconnu
+      await assertFails(getDocs(collection(b.publique, "avis")));
+      await assertFails(getDoc(doc(b.publique, "avis/JK-001")));
+    });
+    it("refuse un avis trafiqué", async () => {
+      await assertFails(setDoc(doc(b.publique, "avis/JK-003"), avis({ jeton: JETON2, note: 6 })));
+      await assertFails(setDoc(doc(b.publique, "avis/JK-003"), avis({ jeton: JETON2, note: 4.5 })));
+      await assertFails(setDoc(doc(b.publique, "avis/JK-003"), avis({ jeton: JETON2, commentaire: "x".repeat(501) })));
+      await assertFails(setDoc(doc(b.publique, "avis/JK-003"), avis({ jeton: JETON2, points: 100 })));
+      await assertFails(setDoc(doc(b.publique, "avis/JK-003"), avis({ jeton: JETON2, creeLe: new Date(2020, 0, 1) })));
+    });
+    it("un compte sans rôle n'a pas plus de droits", async () => {
+      await assertFails(getDocs(collection(b.inconnu, "demandes")));
+      await assertFails(getDocs(collection(b.inconnu, "suivi")));
+      await assertFails(getDocs(collection(b.inconnu, "avis")));
+    });
+    it("le comptoir traite les demandes, écrit les fiches de suivi, lit les avis", async () => {
+      await assertSucceeds(getDocs(collection(b.comptoir, "demandes")));
+      await assertSucceeds(setDoc(doc(b.comptoir, "demandes/d1"), { id: "d1", statut: "traitee", traiteePar: "Sara", traiteeLe: 1, commandeId: "JK-010" }, { merge: true }));
+      await assertFails(deleteDoc(doc(b.comptoir, "demandes/d1")));
+      await assertSucceeds(setDoc(doc(b.comptoir, "suivi/" + JETON), { v: 1, prenom: "Akossiwa", points: 160, ids: ["JK-001"], commandes: [] }));
+      await assertSucceeds(deleteDoc(doc(b.comptoir, "suivi/" + JETON2)));
+      await assertSucceeds(getDocs(collection(b.comptoir, "avis")));
+      await assertSucceeds(setDoc(doc(b.comptoir, "clients/cli_AKO"), { jeton: JETON, suiviHash: "abc" }, { merge: true }));
+      await assertSucceeds(setDoc(doc(b.comptoir, "commandes/JK-001"), { avisNote: 4, avisCommentaire: "Bien", avisLe: 1 }, { merge: true }));
+      await assertFails(deleteDoc(doc(b.comptoir, "avis/a1")));
+    });
+    it("le gérant peut effacer une demande ou un avis", async () => {
+      await assertSucceeds(deleteDoc(doc(b.gerant, "demandes/d1")));
+      await assertSucceeds(deleteDoc(doc(b.gerant, "avis/a1")));
     });
   });
-  after(() => env.cleanup());
-  beforeEach(async () => {
-    await env.clearFirestore();
-    await remplir(env);
-    b = bases(env);
-  });
+}
 
-  const demande = (extra = {}) => ({
-    nom: "Kofi", tel: "+228 90000099", adresse: "Baguida", panier: [{ tarifId: 1, poids: 3 }],
-    totalEstime: 2900, codeParrain: "", source: "facebook", statut: "nouvelle", creeLe: serverTimestamp(), ...extra,
+// ─────────────────────────────────────────────────────────────────────────────
+suite("Étape 1 (en place depuis le 5 décembre 2026)", "firestore.rules", () => {
+  ancienneAppliClient();
+  equipe();
+  it("refuse tout de la nouvelle appli client (il faut d'abord la transition)", async () => {
+    await assertFails(getDoc(doc(b.publique, "suivi/" + JETON)));
+    await assertFails(addDoc(collection(b.publique, "demandes"), demandeRamassage()));
+    await assertFails(setDoc(doc(b.publique, "avis/JK-001"), avis()));
+    await assertFails(setDoc(doc(b.comptoir, "suivi/" + JETON), { points: 1 }));
   });
+});
 
-  it("le public ne lit plus ni commandes ni fiches clients", async () => {
-    await assertFails(getDocs(collection(b.publique, "commandes")));
-    await assertFails(getDoc(doc(b.publique, "commandes/JK-001")));
-    await assertFails(getDocs(collection(b.publique, "clients")));
-    await assertFails(getDoc(doc(b.inconnu, "clients/cli_AKO")));
-  });
-  it("le public lit sa fiche de suivi s'il a le jeton, sans pouvoir lister", async () => {
-    await assertSucceeds(getDoc(doc(b.publique, "suivi/" + JETON)));
-    await assertFails(getDocs(collection(b.publique, "suivi")));
-    await assertFails(getDoc(doc(b.publique, "suivi/JK-001")));
-    await assertFails(setDoc(doc(b.publique, "suivi/" + JETON), { points: 9999 }, { merge: true }));
-  });
-  it("le public envoie une demande de ramassage, sans pouvoir la relire", async () => {
-    await assertSucceeds(setDoc(doc(collection(b.publique, "demandes")), demande()));
-    await assertFails(setDoc(doc(collection(b.publique, "demandes")), demande({ statut: "acceptee" })));
-    await assertFails(setDoc(doc(collection(b.publique, "demandes")), demande({ total: 0 })));
-    await assertFails(setDoc(doc(collection(b.publique, "demandes")), demande({ creeLe: new Date(2020, 0, 1) })));
-    await assertFails(getDocs(collection(b.publique, "demandes")));
-    await assertFails(setDoc(doc(b.publique, "commandes/RAM-1234"), ramassage("RAM-1234")));
-  });
-  it("le public laisse un avis", async () => {
-    await assertSucceeds(setDoc(doc(collection(b.publique, "avis")), { commandeId: "JK-001", note: 5, commentaire: "Top", creeLe: serverTimestamp() }));
-    await assertFails(setDoc(doc(collection(b.publique, "avis")), { commandeId: "JK-001", note: 0, creeLe: serverTimestamp() }));
-    await assertFails(setDoc(doc(b.publique, "commandes/JK-001"), { note: 5 }, { merge: true }));
-  });
-  it("la vitrine reste publique", async () => {
-    await assertSucceeds(getDocs(collection(b.publique, "friperie")));
-    await assertSucceeds(getDoc(doc(b.publique, "config/statut")));
-  });
-  it("le comptoir traite les demandes et met à jour le suivi", async () => {
-    await assertSucceeds(getDocs(collection(b.comptoir, "demandes")));
-    await assertSucceeds(setDoc(doc(b.comptoir, "suivi/" + JETON), { points: 160 }, { merge: true }));
-    await assertSucceeds(getDocs(collection(b.comptoir, "commandes")));
-    await assertSucceeds(getDocs(collection(b.comptoir, "avis")));
-    await assertFails(deleteDoc(doc(b.comptoir, "avis/a1")));
+suite("Transition (étape 1 + nouvelle appli client)", "firestore.transition.rules", () => {
+  ancienneAppliClient();
+  equipe();
+  appliClient();
+});
+
+suite("Étape 2 (cible finale)", "firestore.etape2.rules", () => {
+  equipe();
+  appliClient();
+  describe("ce qui est fermé", () => {
+    it("le public ne lit plus ni commandes ni fiches clients", async () => {
+      await assertFails(getDocs(collection(b.publique, "commandes")));
+      await assertFails(getDoc(doc(b.publique, "commandes/JK-001")));
+      await assertFails(getDocs(collection(b.publique, "clients")));
+      await assertFails(getDoc(doc(b.publique, "clients/cli_AKO")));
+      await assertFails(getDoc(doc(b.inconnu, "clients/cli_AKO")));
+    });
+    it("l'ancienne appli client ne peut plus rien écrire", async () => {
+      await assertFails(setDoc(doc(b.publique, "commandes/RAM-1234"), ramassage("RAM-1234")));
+      await assertFails(setDoc(doc(b.publique, "commandes/JK-001"), { note: 5, commentaire: "Top" }, { merge: true }));
+      await assertFails(setDoc(doc(b.publique, "clients/cli_RAM-1234"), { id: "cli_RAM-1234", nom: "Kofi", points: 0 }));
+      await assertFails(setDoc(doc(b.publique, "clients/cli_AKO"), { historique: [{ id: "RAM-1234" }, { id: "JK-001" }] }, { merge: true }));
+    });
+    it("la vitrine et les infos publiques restent lisibles", async () => {
+      await assertSucceeds(getDocs(collection(b.publique, "friperie")));
+      await assertSucceeds(getDocs(collection(b.publique, "promos")));
+      await assertSucceeds(getDoc(doc(b.publique, "config/tarifs")));
+      await assertSucceeds(getDoc(doc(b.publique, "config/rewards")));
+      await assertSucceeds(getDoc(doc(b.publique, "config/statut")));
+      await assertFails(getDoc(doc(b.publique, "config/paiements")));
+    });
   });
 });

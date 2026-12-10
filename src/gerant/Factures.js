@@ -10,7 +10,7 @@ import { francs, telValide } from "../metier/format";
 const PAR_PAGE = 40;
 
 export default function Factures({ onRetour }) {
-  const { commandes, ouvrirFiche } = useEspace();
+  const { commandes, ouvrirFiche, actions } = useEspace();
   const [periode, setPeriode] = useState("jour");
   const [recherche, setRecherche] = useState("");
   const [nb, setNb] = useState(PAR_PAGE);
@@ -79,15 +79,15 @@ export default function Factures({ onRetour }) {
             {ouverte === c.id && (
               <div className="ej-pile" style={{ marginTop: 10 }}>
                 <div className="ej-rangee">
-                  <Bouton variante="secondaire" petit onClick={() => imprimerTicket(c, "58mm")}>
+                  <Bouton variante="secondaire" petit onClick={() => imprimerTicket(c, "58mm", actions.lienPour(c))}>
                     🖨️ Ticket 58 mm
                   </Bouton>
-                  <Bouton variante="secondaire" petit onClick={() => imprimerTicket(c, "80mm")}>
+                  <Bouton variante="secondaire" petit onClick={() => imprimerTicket(c, "80mm", actions.lienPour(c))}>
                     🖨️ Ticket 80 mm
                   </Bouton>
                 </div>
                 {telValide(c.tel) ? (
-                  <Bouton variante="wa" petit onClick={() => ouvrirWhatsApp(c.tel, messageFacture(c))}>
+                  <Bouton variante="wa" petit onClick={() => ouvrirWhatsApp(c.tel, messageFacture(c, actions.lienPour(c)))}>
                     💬 Renvoyer le reçu sur WhatsApp
                   </Bouton>
                 ) : (

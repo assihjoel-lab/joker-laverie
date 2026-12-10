@@ -1,0 +1,148 @@
+/* Appli client : même style clair que la boutique (employe.css), quelques ajouts. */
+.jc-entete {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.jc-entete img {
+  border-radius: 50%;
+  background: #fff;
+  flex: none;
+}
+.jc-entete h1 {
+  font-size: 20px;
+  letter-spacing: 1px;
+}
+.jc-entete .sous {
+  opacity: 0.9;
+  font-size: 14px;
+}
+.jc-entre {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+/* Étapes du linge */
+.jc-etapes {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0 8px;
+}
+.jc-etapes div {
+  flex: 1;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--bord);
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.jc-etapes div.fait {
+  background: var(--bleu-pale);
+  filter: none;
+  opacity: 1;
+}
+.jc-etapes div.ici {
+  background: var(--bleu);
+  filter: none;
+  opacity: 1;
+  box-shadow: 0 0 0 3px var(--bleu-pale);
+}
+.ej-carte.ok .jc-etapes div.ici {
+  background: var(--vert);
+  box-shadow: 0 0 0 3px var(--vert-pale);
+}
+
+/* Promotion */
+.ej-carte.jc-promo {
+  background: linear-gradient(135deg, #1a3ebd, #6b3fd6);
+  color: #fff;
+  border: none;
+}
+
+/* Fidélité */
+.ej-carte.jc-points {
+  background: linear-gradient(135deg, #1a3ebd, #2f5bea);
+  color: #fff;
+  border: none;
+  text-align: center;
+}
+.jc-gros-chiffre {
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.jc-barre {
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.25);
+  margin: 12px 0 6px;
+  overflow: hidden;
+}
+.jc-barre span {
+  display: block;
+  height: 100%;
+  background: #ffd54a;
+  border-radius: 5px;
+}
+.jc-code {
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: var(--bleu);
+  margin: 4px 0 6px;
+  user-select: all;
+}
+
+/* Avis */
+.jc-etoiles {
+  color: #f5a400;
+  letter-spacing: 1px;
+}
+.jc-etoiles .vide {
+  color: var(--bord);
+}
+.jc-choix-etoiles {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.jc-choix-etoiles button {
+  border: none;
+  background: none;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--bord) !important;
+  padding: 2px;
+}
+.jc-choix-etoiles button.on {
+  color: #f5a400 !important;
+}
+
+/* Ramassage */
+.ej-carte.jc-choisi {
+  border-color: var(--bleu2);
+  box-shadow: 0 0 0 2px var(--bleu-pale);
+}
+
+/* Friperie */
+.jc-article .photo {
+  height: 200px;
+  margin: -14px -14px 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--bleu-pale);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 72px;
+}
+.jc-article .photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
