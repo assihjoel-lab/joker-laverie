@@ -1,11 +1,11 @@
 // Accueil de l'appli client : boutique ouverte ?, linge en cours, promotion, ramassage, prix, horaires.
 import { useState } from "react";
-import { Bouton, Carte, Section } from "../employe/ui";
+import { Bouton, Carte, Section, BoutonDeroulant } from "../employe/ui";
 import { BOUTIQUE } from "../metier/constantes";
 import { francs, telInternational } from "../metier/format";
 import { infoEtape } from "../metier/etapes";
 import { dateDeJourISO, dateCourte } from "../metier/format";
-import { useClient, InviteLien, ecrireBoutique, BoutonDeroulant } from "./commun";
+import { useClient, InviteLien, ecrireBoutique } from "./commun";
 import { HORAIRES_CLIENT, etatBoutique } from "./horaires";
 import { rangerTarifs } from "../metier/demandes";
 

@@ -508,6 +508,24 @@
   border-color: var(--bleu2);
 }
 
+/* ── Titre de liste déroulante (« Pressing ») ── */
+.ej-deroulant {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--bleu-pale);
+  border-radius: 12px;
+  background: var(--bleu-pale);
+  color: var(--bleu);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 /* ── Compteur −/+ ── */
 .ej-compteur {
   display: flex;

@@ -80,16 +80,6 @@ export function InviteLien() {
   );
 }
 
-// Titre d'une liste qui s'ouvre et se ferme (ex : « Pressing » dans les prix).
-export function BoutonDeroulant({ ouvert, onClick, children }) {
-  return (
-    <button type="button" className="jc-deroulant" onClick={onClick} aria-expanded={!!ouvert}>
-      <span>{children}</span>
-      <span aria-hidden="true">{ouvert ? "▲" : "▼"}</span>
-    </button>
-  );
-}
-
 export function Etoiles({ note, taille = 22 }) {
   return (
     <span className="jc-etoiles" style={{ fontSize: taille }} aria-label={`${note} sur 5`}>

@@ -60,6 +60,16 @@ export function Coche({ on, children, ...props }) {
   );
 }
 
+// Titre d'une liste qui s'ouvre et se ferme (ex : « Pressing » dans les prix).
+export function BoutonDeroulant({ ouvert, onClick, children }) {
+  return (
+    <button type="button" className="ej-deroulant" onClick={onClick} aria-expanded={!!ouvert}>
+      <span>{children}</span>
+      <span aria-hidden="true">{ouvert ? "▲" : "▼"}</span>
+    </button>
+  );
+}
+
 export function Compteur({ valeur, onChange, min = 0, pas = 1, decimal = false, label }) {
   const v = decimal ? parseFloat(valeur) || 0 : parseInt(valeur, 10) || 0;
   const arrondi = (x) => (decimal ? Math.round(x * 10) / 10 : x);

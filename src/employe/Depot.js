@@ -1,6 +1,6 @@
 // Nouveau dépôt, guidé en 4 étapes : client → articles → délai → paiement, puis ticket.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useEspace, Bouton, Carte, Champ, Puce, Coche, Compteur, Ligne, Titre, Section } from "./ui";
+import { useEspace, Bouton, Carte, Champ, Puce, Coche, Compteur, Ligne, Titre, Section, BoutonDeroulant } from "./ui";
 import { chercherClients, trouverClient, niveau, remiseAuto, promoActive, calculerTotal, montantLigne, estAuKilo, recompensesDisponibles } from "../metier/calculs";
 import { construireCommande, clientApresDepot, parrainApresDepot, codeClientPour, heurePromise } from "../metier/commandes";
 import { prochainNumeroTicket, imprimerTicket } from "../metier/tickets";
@@ -8,7 +8,7 @@ import { ouvrirWhatsApp, messageDepot, messageInstructionsPaiement } from "../me
 import { resteAPayer } from "../metier/paiements";
 import { DELAIS, LIVRAISONS, MODES_PAIEMENT, REMARQUES, SOURCES_CLIENT, FRAIS_LIVRAISON_DEFAUT, FLOOZ_DEFAUT, TMONEY_DEFAUT, labelMode } from "../metier/constantes";
 import { fmt, francs, quand, telValide, chiffres } from "../metier/format";
-import { depuisDemande } from "../metier/demandes";
+import { depuisDemande, rangerTarifs } from "../metier/demandes";
 import { avecJeton, lienSuivi } from "../metier/suivi";
 
 const ETAPES_DEPOT = ["Client", "Articles", "Délai", "Paiement"];
@@ -32,6 +32,7 @@ export default function Depot() {
   const [nbPieces, setNbPieces] = useState("0");
   const [poches, setPoches] = useState(false);
   const [note, setNote] = useState("");
+  const [voirPressing, setVoirPressing] = useState(false);
   // Délai et livraison
   const [delai, setDelai] = useState("4h");
   const [livraison, setLivraison] = useState(pre ? pre.livraison : null);
@@ -71,6 +72,10 @@ export default function Depot() {
         .filter((c) => (existant.codeClient && c.codeClient === existant.codeClient) || (existant.tel && chiffres(c.tel).slice(-8) === chiffres(existant.tel).slice(-8)))
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0]
     : null;
+  // Services au kilo (et Service Xpress) en tuiles ; articles à la pièce dans la liste « Pressing ».
+  const { pressing } = rangerTarifs(tarifs);
+  const principaux = (tarifs || []).filter((t) => !pressing.includes(t));
+  const pressingOuvert = voirPressing || principaux.length === 0;
   const numeroMobile = mode === "flooz" ? paiementConfig?.flooz || FLOOZ_DEFAUT : paiementConfig?.tmoney || TMONEY_DEFAUT;
   const montantPaye = typePaiement === "maintenant" ? calc.total : typePaiement === "acompte" ? Math.min(calc.total, parseInt(acompte, 10) || 0) : 0;
 
@@ -113,6 +118,16 @@ export default function Depot() {
 
   function ajouterLigne(t) {
     setLignes((ls) => [...ls, { tarifId: t.id, label: t.label, prix: t.prix, type: t.type || "kg", poids: "", qte: "1", remarques: [], note: "" }]);
+  }
+  function tuile(t) {
+    return (
+      <button type="button" key={t.id} className="ej-tuile" onClick={() => ajouterLigne(t)}>
+        <b>{t.label}</b>
+        <span>
+          {fmt(t.prix)} F / {(t.type || "kg") === "kg" ? "kg" : "pièce"}
+        </span>
+      </button>
+    );
   }
   function majLigne(i, champ, val) {
     setLignes((ls) => ls.map((l, k) => (k === i ? { ...l, [champ]: val } : l)));
@@ -352,16 +367,15 @@ export default function Depot() {
             <p className="ej-gras" style={{ marginBottom: 8 }}>
               Touchez un service pour l'ajouter :
             </p>
-            <div className="ej-tuiles">
-              {tarifs.map((t) => (
-                <button type="button" key={t.id} className="ej-tuile" onClick={() => ajouterLigne(t)}>
-                  <b>{t.label}</b>
-                  <span>
-                    {fmt(t.prix)} F / {(t.type || "kg") === "kg" ? "kg" : "pièce"}
-                  </span>
-                </button>
-              ))}
-            </div>
+            {principaux.length > 0 && <div className="ej-tuiles">{principaux.map(tuile)}</div>}
+            {pressing.length > 0 && (
+              <>
+                <BoutonDeroulant ouvert={pressingOuvert} onClick={() => setVoirPressing(!pressingOuvert)}>
+                  👔 Pressing
+                </BoutonDeroulant>
+                {pressingOuvert && <div className="ej-tuiles">{pressing.map(tuile)}</div>}
+              </>
+            )}
 
             {lignes.map((l, i) => (
               <Carte key={i} style={{ marginTop: 12 }} ref={i === lignes.length - 1 ? derniereLigne : undefined}>

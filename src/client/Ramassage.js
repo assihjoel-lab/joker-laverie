@@ -1,12 +1,12 @@
 // « Faire ramasser mon linge » : le client choisit ses services, donne son adresse,
 // et envoie une demande. La boutique l'appelle, puis crée la commande après la pesée.
 import { useState } from "react";
-import { Bouton, Carte, Feuille, Champ, Ligne, Compteur, Puce, Coche } from "../employe/ui";
+import { Bouton, Carte, Feuille, Champ, Ligne, Compteur, Puce, Coche, BoutonDeroulant } from "../employe/ui";
 import { SOURCES_CLIENT, FRAIS_LIVRAISON_DEFAUT } from "../metier/constantes";
 import { francs } from "../metier/format";
 import { montantLigne } from "../metier/calculs";
 import { demandeRamassage, manqueDemande, panierPropre, panierDemande, rangerTarifs } from "../metier/demandes";
-import { useClient, ecrireBoutique, BoutonDeroulant } from "./commun";
+import { useClient, ecrireBoutique } from "./commun";
 import { mesInfos, garderMesInfos, envoyer, messageErreur } from "./donnees";
 
 // Bouton « Envoyer ma position » : met un lien Google Maps dans l'adresse.

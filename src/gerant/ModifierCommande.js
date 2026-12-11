@@ -1,7 +1,8 @@
 // Modifier une commande (réservé au gérant) : client, articles, livraison, remise.
 // Les paiements déjà reçus sont gardés ; le reste à payer est recalculé.
 import { useState } from "react";
-import { useEspace, Bouton, Carte, Champ, Compteur, Feuille, Ligne, Puce, Section } from "../employe/ui";
+import { useEspace, Bouton, Carte, Champ, Compteur, Feuille, Ligne, Puce, Section, BoutonDeroulant } from "../employe/ui";
+import { rangerTarifs } from "../metier/demandes";
 import { commandeModifiee } from "../metier/gestion";
 import { lignesDe, montantLigne, estAuKilo } from "../metier/calculs";
 import { dejaPaye } from "../metier/paiements";
@@ -24,6 +25,12 @@ export default function ModifierCommande({ c, onFermer }) {
   const [frais, setFrais] = useState(String(c.livraison ? c.livraisonFrais ?? c.fraisLiv ?? FRAIS_LIVRAISON_DEFAUT : FRAIS_LIVRAISON_DEFAUT));
   const [remisePct, setRemisePct] = useState(String(c.remise || 0));
   const [fini, setFini] = useState(null);
+  const [voirPressing, setVoirPressing] = useState(false);
+
+  // Services au kilo (et Service Xpress) en tuiles ; articles à la pièce dans la liste « Pressing ».
+  const { pressing } = rangerTarifs(tarifs);
+  const principaux = (tarifs || []).filter((t) => !pressing.includes(t));
+  const pressingOuvert = voirPressing || principaux.length === 0;
 
   const champs = { client, tel, note, lignes, livraison, adresse, frais, remisePct };
   const apercu = commandeModifiee(c, champs, "").commande;
@@ -38,6 +45,16 @@ export default function ModifierCommande({ c, onFermer }) {
 
   function ajouter(t) {
     setLignes((ls) => [...ls, { tarifId: t.id, label: t.label, prix: String(t.prix), type: t.type || "kg", poids: "", qte: "1", remarques: [], note: "" }]);
+  }
+  function tuile(t) {
+    return (
+      <button type="button" key={t.id} className="ej-tuile" onClick={() => ajouter(t)}>
+        <b>{t.label}</b>
+        <span>
+          {fmt(t.prix)} F / {(t.type || "kg") === "kg" ? "kg" : "pièce"}
+        </span>
+      </button>
+    );
   }
 
   if (fini) {
@@ -97,16 +114,15 @@ export default function ModifierCommande({ c, onFermer }) {
         <p className="ej-gras ej-petit" style={{ margin: "4px 0 8px" }}>
           Ajouter un service :
         </p>
-        <div className="ej-tuiles">
-          {tarifs.map((t) => (
-            <button type="button" key={t.id} className="ej-tuile" onClick={() => ajouter(t)}>
-              <b>{t.label}</b>
-              <span>
-                {fmt(t.prix)} F / {(t.type || "kg") === "kg" ? "kg" : "pièce"}
-              </span>
-            </button>
-          ))}
-        </div>
+        {principaux.length > 0 && <div className="ej-tuiles">{principaux.map(tuile)}</div>}
+        {pressing.length > 0 && (
+          <>
+            <BoutonDeroulant ouvert={pressingOuvert} onClick={() => setVoirPressing(!pressingOuvert)}>
+              👔 Pressing
+            </BoutonDeroulant>
+            {pressingOuvert && <div className="ej-tuiles">{pressing.map(tuile)}</div>}
+          </>
+        )}
       </Section>
 
       <Section titre="Livraison">
