@@ -174,19 +174,31 @@ describe("dépôt", () => {
     expect(cli.commandes[0].id).toBe("JK-100");
     expect(cli.totalDepense).toBe(1000 + c.total);
   });
-  test("demain matin = 8 h le lendemain", () => {
-    const d = heurePromise("demain", maintenant);
-    expect(d.getDate()).toBe(5);
-    expect(d.getHours()).toBe(8);
-  });
-  test("une heure promise boutique fermée passe au matin suivant", () => {
-    const soir = new Date(2026, 11, 4, 18, 30);
-    const d = heurePromise("4h", soir); // 22 h 30 → demain 8 h
+  // 4 déc. 2026 = vendredi, 5 = samedi (8 h – 13 h), 6 = dimanche (fermé), 7 = lundi (9 h – 19 h).
+  test("demain matin = à l'ouverture du lendemain", () => {
+    const d = heurePromise("demain", maintenant); // vendredi → samedi 8 h
     expect([d.getDate(), d.getHours()]).toEqual([5, 8]);
-    const tot = heurePromise("1h", new Date(2026, 11, 4, 5, 0)); // 6 h → 8 h le même jour
-    expect([tot.getDate(), tot.getHours()]).toEqual([4, 8]);
+    const lundi = heurePromise("demain", new Date(2026, 11, 7, 10, 0)); // lundi → mardi 9 h
+    expect([lundi.getDate(), lundi.getHours()]).toEqual([8, 9]);
+  });
+  test("une heure promise boutique fermée passe à la prochaine ouverture", () => {
+    const soir = new Date(2026, 11, 4, 18, 30);
+    const d = heurePromise("4h", soir); // vendredi 22 h 30 → samedi 8 h
+    expect([d.getDate(), d.getHours()]).toEqual([5, 8]);
+    const tot = heurePromise("1h", new Date(2026, 11, 4, 5, 0)); // 6 h → 9 h le même jour
+    expect([tot.getDate(), tot.getHours()]).toEqual([4, 9]);
     const ok = heurePromise("2h", new Date(2026, 11, 4, 10, 0));
     expect(ok.getHours()).toBe(12);
+    const fermeture = heurePromise("2h", new Date(2026, 11, 4, 17, 0)); // 19 h pile : encore ouvert
+    expect([fermeture.getDate(), fermeture.getHours()]).toEqual([4, 19]);
+  });
+  test("le dimanche est fermé : on passe au lundi", () => {
+    const samedi = heurePromise("4h", new Date(2026, 11, 5, 11, 0)); // samedi 15 h → lundi 9 h
+    expect([samedi.getDate(), samedi.getHours()]).toEqual([7, 9]);
+    const demain = heurePromise("demain", new Date(2026, 11, 5, 10, 0)); // samedi → lundi 9 h
+    expect([demain.getDate(), demain.getHours()]).toEqual([7, 9]);
+    const deuxJours = heurePromise("2j", maintenant); // vendredi + 2 jours = dimanche → lundi 9 h
+    expect([deuxJours.getDate(), deuxJours.getHours()]).toEqual([7, 9]);
   });
 });
 

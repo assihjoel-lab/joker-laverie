@@ -53,9 +53,7 @@ export const NIVEAUX = [
   { label: "Platinum", min: 600, max: Infinity, remise: 15 },
 ];
 
-// Heures d'ouverture supposées (à confirmer par le gérant) : une heure promise
-// en dehors de ces heures est reportée au matin suivant, à l'heure "matin".
-export const HORAIRES = { ouverture: 7, fermeture: 20, matin: 8 };
+// Heures d'ouverture : voir horaires.js.
 
 // Délais proposés au dépôt (mêmes choix que l'ancien écran).
 export const DELAIS = [

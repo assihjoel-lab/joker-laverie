@@ -4071,7 +4071,7 @@ useEffect(()=>{
           {/* Horaires */}
           <div style={{background:CARD,borderRadius:16,padding:16,marginBottom:14,border:`1px solid ${BDR}`}}>
             <p style={{fontWeight:700,color:BLU2,fontSize:13,marginBottom:10,letterSpacing:1}}>🕐 HORAIRES D&apos;OUVERTURE</p>
-            {[["Lundi – Samedi","7h00 – 20h00"],["Dimanche","13h00 – 20h00"],["Jours fériés","9h00 – 14h00"]].map(([j,h])=>(
+            {[["Lundi – Vendredi","9h00 – 19h00"],["Samedi","8h00 – 13h00"],["Dimanche","Fermé"],["Jours fériés","9h00 – 14h00"]].map(([j,h])=>(
               <div key={j} style={{display:"flex",justifyContent:"space-between",padding:"7px 0",borderBottom:`1px solid ${BDR}`}}>
                 <span style={{fontSize:13,color:"#8892B0"}}>{j}</span>
                 <span style={{fontSize:13,fontWeight:700,color:"#F8FAFF"}}>{h}</span>

@@ -1,29 +1,26 @@
 // Création d'une commande et mises à jour liées (fiche client, parrain, cadeaux, tâches du jour).
-import { DELAIS, HORAIRES } from "./constantes";
+import { DELAIS } from "./constantes";
+import { horairesDu, prochaineOuverture } from "./horaires";
 import { dateCourte, joursEntre, jourISO, quand, heure } from "./format";
 import { calculerTotal, poidsTotal, codeClient as fabriquerCode, estAuKilo } from "./calculs";
 import { ajouterPaiement, resteAPayer } from "./paiements";
 import { etapeDe, estEnCours, dateEtape } from "./etapes";
 
-// Heure promise pour un délai ("demain" = demain matin 8 h, "2j" = après-demain 8 h).
-// Une heure qui tombe boutique fermée est reportée au matin suivant.
+// Heure promise pour un délai ("demain" = demain à l'ouverture, "2j" = dans 2 jours à l'ouverture).
+// Une heure qui tombe boutique fermée (le soir, le dimanche…) passe à la prochaine ouverture.
 export function heurePromise(delaiId, maintenant = new Date()) {
   const d = DELAIS.find((x) => x.id === delaiId) || DELAIS[2];
-  const r = new Date(maintenant);
   if (d.id === "demain" || d.id === "2j") {
-    r.setDate(r.getDate() + (d.id === "demain" ? 1 : 2));
-    r.setHours(HORAIRES.matin, 0, 0, 0);
-    return r;
+    const jour = new Date(maintenant);
+    jour.setDate(jour.getDate() + (d.id === "demain" ? 1 : 2));
+    jour.setHours(0, 0, 0, 0);
+    return prochaineOuverture(jour);
   }
-  r.setTime(maintenant.getTime() + d.heures * 3600000);
-  const h = r.getHours() + r.getMinutes() / 60;
-  if (h > HORAIRES.fermeture) {
-    r.setDate(r.getDate() + 1);
-    r.setHours(HORAIRES.matin, 0, 0, 0);
-  } else if (h < HORAIRES.ouverture) {
-    r.setHours(HORAIRES.matin, 0, 0, 0);
-  }
-  return r;
+  const r = new Date(maintenant.getTime() + d.heures * 3600000);
+  const h = horairesDu(r);
+  const x = r.getHours() + r.getMinutes() / 60;
+  if (h && x >= h.ouvre && x <= h.ferme) return r;
+  return prochaineOuverture(r);
 }
 
 // Construit une commande compatible avec l'ancien écran et l'appli client.

@@ -1,7 +1,8 @@
 // Calculs du côté gérant (tableau de bord, argent, corrections), sans écran.
 // Toutes les sommes d'argent comptent par DATE DE PAIEMENT, comme la caisse employé.
 import { jourISO, dateDeJourISO, joursEntre } from "./format";
-import { HORAIRES, FRAIS_LIVRAISON_DEFAUT } from "./constantes";
+import { FRAIS_LIVRAISON_DEFAUT } from "./constantes";
+import { apresFermeture } from "./horaires";
 import { etapeDe, ETAPES_ATELIER } from "./etapes";
 import { lignesDe, sousTotal, poidsTotal, estAuKilo } from "./calculs";
 import { paiementsDe, majEtatPaiement, encaissementsDuJour } from "./paiements";
@@ -257,7 +258,7 @@ export function alertesGerant({ commandes, journal, clotures, produits, taches =
   // Clôtures : pas faites, ou avec un écart.
   const cloJour = clotureDu(clotures, aujourdhui);
   const cloHier = clotureDu(clotures, hier);
-  if (!cloJour && maintenant.getHours() >= HORAIRES.fermeture && encJour(aujourdhui).length > 0) {
+  if (!cloJour && apresFermeture(maintenant) && encJour(aujourdhui).length > 0) {
     a.push({ cle: "clo-jour", niveau: "orange", icone: "🔓", titre: "Caisse pas encore clôturée ce soir", detail: "L'employé doit compter les espèces.", cible: { onglet: "argent" } });
   }
   if (!cloHier && encJour(hier).length > 0) {

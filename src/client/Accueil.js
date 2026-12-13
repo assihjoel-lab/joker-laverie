@@ -6,7 +6,7 @@ import { francs, telInternational } from "../metier/format";
 import { infoEtape } from "../metier/etapes";
 import { dateDeJourISO, dateCourte } from "../metier/format";
 import { useClient, InviteLien, ecrireBoutique } from "./commun";
-import { HORAIRES_CLIENT, etatBoutique } from "./horaires";
+import { HORAIRES_AFFICHES, etatBoutique } from "../metier/horaires";
 import { rangerTarifs } from "../metier/demandes";
 
 function LignePrix({ t }) {
@@ -96,7 +96,7 @@ export default function Accueil() {
         <Carte>
           <p className="ej-gras">📍 {BOUTIQUE.adresse}</p>
           <div style={{ marginTop: 8 }}>
-            {HORAIRES_CLIENT.map((h) => (
+            {HORAIRES_AFFICHES.map((h) => (
               <div key={h.jours} className="ej-ligne">
                 <span>{h.jours}</span>
                 <span className="ej-gras">{h.heures}</span>
